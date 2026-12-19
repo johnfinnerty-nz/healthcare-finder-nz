@@ -978,6 +978,17 @@
     color: var(--muted);
   }
 
+  .empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-block-start: 0.6rem;
+  }
+
+  .provider-meta--out-of-area {
+    color: #674304 !important;
+  }
+
   .recommendation-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16.5rem, 1fr));

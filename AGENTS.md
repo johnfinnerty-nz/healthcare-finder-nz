@@ -22,3 +22,23 @@
 
 Run `npm run validate`, `npm test`, `npm run build` and `git diff --check`
 before publishing. Provider data publication remains separately gated.
+On Windows PowerShell where `npm.ps1` is blocked by execution policy, run
+`npm.cmd` instead. Use `node tools/validate-providers.mjs --strict-freshness`
+(optionally with `--as-of YYYY-MM-DD`) when checking 6-month freshness
+separately from schema validation errors.
+
+## Architecture and test invariants
+
+- `admin/index.html` and `admin/validation-control-room.js` are guarded by
+  strict security and CSP tests: no inline `style=` attributes
+  (`style-src 'self'`), no `<form>` or `<iframe>`, no `localStorage` or
+  `sessionStorage`, and no code or comment text matching
+  `/api[_-]?key|secret|token|bearer\s+[a-z0-9._-]+/i`.
+- Keep `.provider-type-badge img` sizing (`width: 95%` and
+  `transform: scale(1.8)`) in `styles.css`. Update the `?v=` cache-busting
+  query parameters in `index.html` whenever `styles.css` or `script.js` changes.
+- Preserve Aotearoa matching invariants in `script.js`: fold macrons with
+  `foldText()` across search and place lookup; prevent substring collisions on
+  age cohorts (for example `"Older adults"` versus `"adult"`) and private-fee
+  boilerplate when `cost="free"`; evaluate distance caps before regional
+  rejection so border towns reach nearby clinics.

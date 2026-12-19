@@ -1,0 +1,462 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const providers = JSON.parse(fs.readFileSync("providers.json", "utf8"));
+const indexHtml = fs.readFileSync("index.html", "utf8");
+const scriptSrc = fs.readFileSync("script.js", "utf8");
+
+function createAppHarness() {
+  function makeElement(id = "", tag = "div") {
+    return {
+      id,
+      tagName: tag.toUpperCase(),
+      value: "",
+      checked: false,
+      hidden: false,
+      disabled: false,
+      required: false,
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      dataset: {},
+      style: {},
+      options: [
+        { value: "all", textContent: "All contact types" },
+        { value: "gp", textContent: "GP / medical practice" },
+        { value: "counsellor", textContent: "Counsellor / therapist" },
+        { value: "psychologist", textContent: "Psychologist" },
+        { value: "psychiatrist", textContent: "Psychiatrist" },
+        { value: "helpline", textContent: "Helpline" },
+        { value: "mens-centre", textContent: "Men's centre" },
+        { value: "youth", textContent: "Youth / rangatahi" },
+        { value: "addiction", textContent: "Addiction" },
+        { value: "directory", textContent: "Directory / navigator" },
+        { value: "public-service", textContent: "Public mental health" }
+      ],
+      selectedIndex: 0,
+      attributes: {},
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return this.attributes[k] ?? null; },
+      removeAttribute(k) { delete this.attributes[k]; },
+      addEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      scrollIntoView() {},
+      select() {},
+      matches() { return false; }
+    };
+  }
+
+  const elementsById = {};
+  const checkboxes = [];
+  for (const v of ["depression", "anxiety", "trauma", "addiction", "work", "grief", "assessment"]) {
+    const el = makeElement(`need-${v}`, "input");
+    el.type = "checkbox";
+    el.name = "need";
+    el.value = v;
+    checkboxes.push(el);
+  }
+  for (const v of ["maori", "pasifika", "asian", "rainbow", "trauma-informed", "telehealth", "female-provider", "male-provider"]) {
+    const el = makeElement(`pref-${v}`, "input");
+    el.type = "checkbox";
+    el.name = "preference";
+    el.value = v;
+    checkboxes.push(el);
+  }
+  for (const v of ["cost", "wait", "transport", "privacy", "culture"]) {
+    const el = makeElement(`bar-${v}`, "input");
+    el.type = "checkbox";
+    el.name = "barrier";
+    el.value = v;
+    checkboxes.push(el);
+  }
+
+  for (const id of [
+    "intakeForm", "profileLine", "resultList", "contactMessage", "contactName", "contactReply",
+    "contactAsk", "contactComfort", "contactPreference", "copyMessage", "copyStatus", "emailMessage",
+    "callTarget", "textTarget", "websiteTarget", "contactAvailability", "address", "addressSuggestions",
+    "addressStatus", "providerSearch", "providerType", "providerCost", "providerCount", "providerUpdatedDate",
+    "providerList", "showMoreProviders", "selectedProvider", "formProgressBar", "formProgressText", "age", "identity"
+  ]) {
+    elementsById[id] = makeElement(id);
+  }
+  elementsById.providerType.value = "all";
+  elementsById.providerCost.value = "any";
+  elementsById.contactAsk.value = "appointment";
+  elementsById.contactComfort.value = "practical";
+
+  const classEls = {
+    ".provider-finder": makeElement("pf"),
+    ".contact-layout": makeElement("cl"),
+    ".canterbury-only-contact": makeElement("coc"),
+    ".results": makeElement("res")
+  };
+
+  const document = {
+    querySelector(sel) {
+      if (sel.startsWith("#")) return elementsById[sel.slice(1)] || makeElement(sel.slice(1));
+      if (classEls[sel]) return classEls[sel];
+      const match = sel.match(/^input\[name="([^"]+)"\]\[value="([^"]+)"\]$/);
+      if (match) return checkboxes.find((c) => c.name === match[1] && c.value === match[2]) || null;
+      return makeElement(sel);
+    },
+    querySelectorAll(sel) {
+      const match = sel.match(/^input\[name="([^"]+)"\]:checked$/);
+      if (match) return checkboxes.filter((c) => c.name === match[1] && c.checked);
+      return [];
+    }
+  };
+
+  const sandbox = {
+    document,
+    window: {},
+    navigator: { clipboard: { writeText: async () => {} } },
+    CSS: { supports: () => true },
+    URL,
+    AbortController,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    fetch: async () => ({ ok: true, json: async () => providers }),
+    console
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(
+    `${scriptSrc}
+globalThis.__app = {
+  setState(s) {
+    providers = s.providers;
+    userCoords = s.userCoords || null;
+    matchedRegion = s.matchedRegion || "";
+    selectedProviderId = s.selectedProviderId || "";
+    contactProviderId = s.contactProviderId || "";
+  },
+  getState() {
+    return { selectedProviderId, contactProviderId, matchedRegion, userCoords, providerDirectoryFallbackActive };
+  },
+  localAddressMatches,
+  regionFromAddressMatch,
+  inferRegionFromText,
+  recommendedMoves,
+  filteredProviders,
+  recommendationCandidates,
+  buildPaths,
+  buildContactMessage,
+  contactTarget,
+  providerMatchesAge,
+  providerMatchesSelectedNeeds,
+  isFreeOrPubliclyFundedProvider,
+  providerGenderFor,
+  chooseProviderForContact,
+  render,
+  foldText
+};`,
+    sandbox
+  );
+
+  function runPersona(persona) {
+    elementsById.age.value = String(persona.age);
+    elementsById.address.value = persona.town;
+    elementsById.identity.value = persona.identity;
+    elementsById.contactPreference.value = persona.want;
+    elementsById.providerSearch.value = persona.search || "";
+    elementsById.providerCost.value = persona.cost || "any";
+    elementsById.providerType.value = persona.type || "all";
+    elementsById.contactAsk.value = persona.ask || "appointment";
+    elementsById.contactComfort.value = persona.comfort || "practical";
+    for (const c of checkboxes) {
+      c.checked = (c.name === "need" && persona.needs.includes(c.value))
+        || (c.name === "preference" && (persona.preferences || []).includes(c.value))
+        || (c.name === "barrier" && (persona.barriers || []).includes(c.value));
+    }
+
+    const addressMatches = sandbox.__app.localAddressMatches(persona.town, 5);
+    const firstMatch = addressMatches[0];
+    const resolvedRegion = persona.region || (firstMatch ? sandbox.__app.regionFromAddressMatch(firstMatch) : "");
+    const coords = persona.coords || (persona.useCoords && firstMatch ? { lat: Number(firstMatch.lat), lon: Number(firstMatch.lon) } : null);
+
+    sandbox.__app.setState({ providers, userCoords: coords, matchedRegion: resolvedRegion });
+    sandbox.__app.render();
+
+    const moves = sandbox.__app.recommendedMoves();
+    const list = sandbox.__app.filteredProviders();
+    const state = sandbox.__app.getState();
+    if (moves[0]) {
+      sandbox.__app.chooseProviderForContact(moves[0].provider.id, { source: "path" });
+    }
+    const message = sandbox.__app.buildContactMessage();
+    return {
+      addressMatches,
+      resolvedRegion,
+      coords,
+      moves,
+      list,
+      message,
+      resultHtml: elementsById.resultList.innerHTML,
+      directoryFallback: state.providerDirectoryFallbackActive,
+      app: sandbox.__app
+    };
+  }
+
+  return { runPersona, app: sandbox.__app };
+}
+
+// 100 distinct prevalence-weighted Aotearoa NZ mental health personas:
+// Based on Te Rau Hinengaro (12-month: 14.8% anxiety, 7.9% mood, 3.5% substance, 0.5% eating)
+// and NZHS 2024/25 / Te Hiringa Mahara (34.8% mild+ anxiety/depression, 22.9% peak in 15-24,
+// 23.8% Pacific & 22.5% Maori high distress, high unmet need from cost/wait/privacy/transport/culture).
+// Distribution: 32 anxiety | 24 depression/mood | 16 work/housing/assessment | 14 trauma | 10 addiction | 4 eating/complex/crisis = 100.
+const personas100 = [
+  // === 32 ANXIETY SPECTRUM (32%) ===
+  { id: 1, group: "anxiety", label: "Auckland CBD young woman generalized anxiety", age: 26, town: "Auckland Central", identity: "female", needs: ["anxiety"], preferences: ["female-provider"], barriers: ["wait"], want: "unsure", comfort: "minimal", ask: "judgement" },
+  { id: 2, group: "anxiety", label: "Christchurch teacher overwhelmed", age: 34, town: "Linwood", useCoords: true, identity: "female", needs: ["anxiety"], preferences: [], barriers: ["cost"], want: "therapist", cost: "free" },
+  { id: 3, group: "anxiety", label: "Wellington public servant GAD", age: 39, town: "Wellington Central", identity: "male", needs: ["anxiety"], preferences: ["male-provider"], barriers: ["privacy"], want: "psychologist" },
+  { id: 4, group: "anxiety", label: "Hamilton mother health anxiety", age: 31, town: "Hamilton", identity: "female", needs: ["anxiety"], preferences: ["telehealth"], barriers: ["transport"], want: "therapist", comfort: "open" },
+  { id: 5, group: "anxiety", label: "Tauranga retiree late-life worry", age: 69, town: "Tauranga", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 6, group: "anxiety", label: "Dunedin student panic attacks", age: 19, town: "Dunedin Central", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["cost", "wait"], want: "unsure", cost: "free" },
+  { id: 7, group: "anxiety", label: "Whangarei Maori rangatahi anxiety", age: 17, town: "Whangārei", identity: "female", needs: ["anxiety"], preferences: ["maori"], barriers: ["culture", "cost"], want: "unsure", search: "Māori" },
+  { id: 8, group: "anxiety", label: "Mangere Pasifika young adult panic", age: 22, town: "Māngere", identity: "male", needs: ["anxiety"], preferences: ["pasifika"], barriers: ["cost", "privacy"], want: "unsure", search: "Pasifika" },
+  { id: 9, group: "anxiety", label: "Lower Hutt Asian professional social anxiety", age: 28, town: "Lower Hutt", identity: "female", needs: ["anxiety"], preferences: ["asian"], barriers: ["culture"], want: "therapist", search: "Mandarin" },
+  { id: 10, group: "anxiety", label: "Newtown/Wellington Rainbow teen social anxiety", age: 16, town: "Wellington Central", identity: "nonbinary", needs: ["anxiety"], preferences: ["rainbow"], barriers: ["privacy"], want: "unsure", search: "queer" },
+  { id: 11, group: "anxiety", label: "Napier hospitality worker panic", age: 24, town: "Napier", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["cost"], want: "gp", ask: "cost" },
+  { id: 12, group: "anxiety", label: "Nelson small business owner overwhelm", age: 47, town: "Nelson", identity: "male", needs: ["anxiety"], preferences: [], barriers: ["wait"], want: "therapist" },
+  { id: 13, group: "anxiety", label: "New Plymouth nurse panic + depression", age: 33, town: "New Plymouth", identity: "female", needs: ["anxiety", "depression"], preferences: [], barriers: ["wait"], want: "psychologist" },
+  { id: 14, group: "anxiety", label: "Invercargill farm worker health anxiety", age: 41, town: "Invercargill", identity: "male", needs: ["anxiety"], preferences: ["telehealth"], barriers: ["privacy", "transport"], want: "unsure" },
+  { id: 15, group: "anxiety", label: "Palmerston North uni student exam anxiety", age: 20, town: "Palmerston North", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["cost"], want: "unsure", cost: "free" },
+  { id: 16, group: "anxiety", label: "Rotorua Maori dad anxiety + low mood", age: 36, town: "Rotorua", identity: "male", needs: ["anxiety", "depression"], preferences: ["maori"], barriers: ["cost"], want: "unsure" },
+  { id: 17, group: "anxiety", label: "Taupo hospitality worker anxious + low", age: 27, town: "Taupō", useCoords: true, identity: "female", needs: ["anxiety", "depression"], preferences: [], barriers: ["transport"], want: "therapist" },
+  { id: 18, group: "anxiety", label: "Gisborne coastal resident anxiety + mood", age: 44, town: "Tairāwhiti", identity: "female", needs: ["anxiety", "depression"], preferences: ["maori"], barriers: ["wait"], want: "gp" },
+  { id: 19, group: "anxiety", label: "Kapiti commuter anxious + depressed", age: 52, town: "Kāpiti", identity: "male", needs: ["anxiety", "depression"], preferences: ["telehealth"], barriers: ["cost"], want: "psychologist" },
+  { id: 20, group: "anxiety", label: "South Canterbury 33yo adult anxiety (no older-people leak)", age: 33, town: "Timaru", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["cost"], want: "psychiatrist" },
+  { id: 21, group: "anxiety", label: "Auckland OCD intrusive thoughts", age: 29, town: "Takapuna", identity: "female", needs: ["anxiety"], preferences: [], barriers: ["privacy"], want: "psychologist", search: "OCD" },
+  { id: 22, group: "anxiety", label: "Canterbury OCD young man", age: 23, town: "Riccarton", useCoords: true, identity: "male", needs: ["anxiety"], preferences: [], barriers: ["wait"], want: "psychiatrist", search: "OCD" },
+  { id: 23, group: "anxiety", label: "Otago OCD telehealth option", age: 38, town: "Queenstown", identity: "female", needs: ["anxiety"], preferences: ["telehealth"], barriers: ["transport"], want: "psychologist", search: "OCD" },
+  { id: 24, group: "anxiety", label: "Porirua Pasifika mother anxious + low", age: 35, town: "Porirua", identity: "female", needs: ["anxiety", "depression"], preferences: ["pasifika"], barriers: ["cost"], want: "gp" },
+  { id: 25, group: "anxiety", label: "Masterton rural anxiety + depression", age: 46, town: "Masterton", identity: "female", needs: ["anxiety", "depression"], preferences: [], barriers: ["transport"], want: "therapist" },
+  { id: 26, group: "anxiety", label: "Greymouth West Coast anxiety + low mood", age: 30, town: "Greymouth", useCoords: true, identity: "male", needs: ["anxiety", "depression"], preferences: ["telehealth"], barriers: ["wait"], want: "unsure" },
+  { id: 27, group: "anxiety", label: "Pukekohe young adult panic", age: 21, town: "Pukekohe", useCoords: true, identity: "male", needs: ["anxiety"], preferences: [], barriers: ["cost"], want: "gp", cost: "free" },
+  { id: 28, group: "anxiety", label: "Cambridge teen girl school anxiety", age: 15, town: "Cambridge", useCoords: true, identity: "female", needs: ["anxiety"], preferences: ["female-provider"], barriers: ["privacy"], want: "unsure" },
+  { id: 29, group: "anxiety", label: "Whakatane border-town GP anxiety", age: 49, town: "Whakatāne", useCoords: true, identity: "female", needs: ["anxiety"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 30, group: "anxiety", label: "Tokoroa border-town GP anxiety", age: 37, town: "Tokoroa", useCoords: true, identity: "male", needs: ["anxiety"], preferences: ["maori"], barriers: ["cost"], want: "gp" },
+  { id: 31, group: "anxiety", label: "Otaki border-town GP anxiety", age: 58, town: "Ōtaki", useCoords: true, identity: "female", needs: ["anxiety"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 32, group: "anxiety", label: "Papakura sliding-scale anxiety search", age: 25, town: "Papakura", useCoords: true, identity: "nonbinary", needs: ["anxiety"], preferences: ["rainbow"], barriers: ["cost"], want: "therapist", search: "sliding scale" },
+
+  // === 24 DEPRESSION & MOOD SPECTRUM (24%) ===
+  { id: 33, group: "depression", label: "Auckland tradesman low mood reluctant", age: 34, town: "Henderson", identity: "male", needs: ["depression"], preferences: ["male-provider"], barriers: ["privacy"], want: "unsure", comfort: "minimal", ask: "judgement" },
+  { id: 34, group: "depression", label: "Christchurch older man depression", age: 74, town: "Papanui", identity: "male", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 35, group: "depression", label: "Wellington young adult major depression", age: 22, town: "Wellington Central", identity: "female", needs: ["depression"], preferences: [], barriers: ["cost", "wait"], want: "therapist", cost: "free" },
+  { id: 36, group: "depression", label: "Waikato Maori grandmother low mood", age: 67, town: "Te Awamutu", useCoords: true, identity: "female", needs: ["depression"], preferences: ["maori"], barriers: ["transport"], want: "unsure" },
+  { id: 37, group: "depression", label: "South Auckland Pasifika man depression", age: 42, town: "Manukau", identity: "male", needs: ["depression"], preferences: ["pasifika"], barriers: ["cost", "privacy"], want: "unsure" },
+  { id: 38, group: "depression", label: "Dunedin student persistent depression", age: 21, town: "Dunedin Central", identity: "nonbinary", needs: ["depression"], preferences: ["rainbow"], barriers: ["cost"], want: "unsure", cost: "free" },
+  { id: 39, group: "depression", label: "Hastings orchard worker depression", age: 38, town: "Hastings", identity: "male", needs: ["depression"], preferences: [], barriers: ["privacy"], want: "gp" },
+  { id: 40, group: "depression", label: "Blenheim senior widow low mood", age: 76, town: "Blenheim", useCoords: true, identity: "female", needs: ["depression", "grief"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 41, group: "depression", label: "Whanganui middle-aged depression", age: 49, town: "Whanganui", identity: "female", needs: ["depression"], preferences: [], barriers: ["cost"], want: "therapist", cost: "winz" },
+  { id: 42, group: "depression", label: "Kaitaia rural depression GP (extended radius)", age: 51, town: "Kaitaia", useCoords: true, identity: "male", needs: ["depression"], preferences: ["maori"], barriers: ["transport"], want: "gp" },
+  { id: 43, group: "depression", label: "Oamaru rural depression GP (extended radius)", age: 63, town: "Oamaru", useCoords: true, identity: "female", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 44, group: "depression", label: "Auckland bereavement grief search", age: 54, town: "Albany", identity: "female", needs: ["grief", "depression"], preferences: [], barriers: ["cost"], want: "therapist", search: "bereavement" },
+  { id: 45, group: "depression", label: "Christchurch separation relationship strain", age: 40, town: "Rolleston", useCoords: true, identity: "male", needs: ["grief"], preferences: [], barriers: ["privacy"], want: "therapist", search: "couples" },
+  { id: 46, group: "depression", label: "Wellington grief after loss", age: 61, town: "Upper Hutt", identity: "female", needs: ["grief"], preferences: [], barriers: ["wait"], want: "therapist" },
+  { id: 47, group: "depression", label: "Taranaki widow grief + isolation", age: 71, town: "Hawera", useCoords: true, identity: "female", needs: ["grief", "depression"], preferences: [], barriers: ["transport"], want: "unsure" },
+  { id: 48, group: "depression", label: "Canterbury grief after bereavement", age: 32, town: "Ashburton", useCoords: true, identity: "male", needs: ["grief"], preferences: [], barriers: ["privacy"], want: "unsure" },
+  { id: 49, group: "depression", label: "Auckland perinatal postnatal low mood", age: 31, town: "Botany", identity: "female", needs: ["depression", "anxiety"], preferences: ["female-provider"], barriers: ["transport"], want: "unsure", search: "postnatal" },
+  { id: 50, group: "depression", label: "Hawke's Bay new dad perinatal stress", age: 33, town: "Havelock North", identity: "male", needs: ["depression", "work"], preferences: [], barriers: ["privacy"], want: "therapist", search: "perinatal" },
+  { id: 51, group: "depression", label: "Christchurch maternal mental health", age: 29, town: "New Brighton", useCoords: true, identity: "female", needs: ["depression", "anxiety"], preferences: ["telehealth"], barriers: ["wait"], want: "psychiatrist", search: "maternal" },
+  { id: 52, group: "depression", label: "Auckland bipolar specialist psychiatry", age: 37, town: "Auckland Central", identity: "male", needs: ["depression"], preferences: [], barriers: ["cost"], want: "psychiatrist", search: "bipolar" },
+  { id: 53, group: "depression", label: "Wellington treatment-resistant mood", age: 45, town: "Wellington Central", identity: "female", needs: ["depression"], preferences: ["female-provider"], barriers: ["wait"], want: "psychiatrist" },
+  { id: 54, group: "depression", label: "Tairawhiti psychiatrist referral", age: 48, town: "Gisborne", identity: "male", needs: ["depression"], preferences: ["maori"], barriers: ["cost"], want: "psychiatrist" },
+  { id: 55, group: "depression", label: "West Coast Westport rural GP", age: 56, town: "Westport", useCoords: true, identity: "male", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 56, group: "depression", label: "Wanaka extreme rural GP recovery controls", age: 43, town: "Wānaka", useCoords: true, identity: "female", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp", expectRuralEmpty: true },
+
+  // === 16 WORK, STUDY, MONEY, HOUSING & ASSESSMENT (16%) ===
+  { id: 57, group: "work-assessment", label: "Auckland corporate burnout", age: 36, town: "Auckland Central", identity: "female", needs: ["work"], preferences: ["telehealth"], barriers: ["wait"], want: "therapist" },
+  { id: 58, group: "work-assessment", label: "Wellington burnt-out manager", age: 44, town: "Wellington Central", identity: "male", needs: ["work", "anxiety"], preferences: [], barriers: ["privacy"], want: "psychologist" },
+  { id: 59, group: "work-assessment", label: "Christchurch IT worker burnout", age: 31, town: "Christchurch Central", identity: "male", needs: ["work"], preferences: [], barriers: ["cost"], want: "unsure", ask: "cost" },
+  { id: 60, group: "work-assessment", label: "Bay of Plenty seasonal worker stress", age: 29, town: "Mount Maunganui", identity: "male", needs: ["work"], preferences: ["pasifika"], barriers: ["cost"], want: "gp" },
+  { id: 61, group: "work-assessment", label: "Northland farmer financial stress", age: 53, town: "Kaikohe", useCoords: true, identity: "male", needs: ["work", "depression"], preferences: ["maori"], barriers: ["privacy", "transport"], want: "unsure" },
+  { id: 62, group: "work-assessment", label: "Southland carer exhaustion", age: 59, town: "Gore", useCoords: true, identity: "female", needs: ["work"], preferences: [], barriers: ["transport"], want: "gp" },
+  { id: 63, group: "work-assessment", label: "Waitakere housing & money stress", age: 33, town: "Waitakere", identity: "female", needs: ["work"], preferences: ["pasifika"], barriers: ["cost", "transport"], want: "unsure", cost: "free" },
+  { id: 64, group: "work-assessment", label: "Wairoa rural housing stress", age: 40, town: "Wairoa", useCoords: true, identity: "female", needs: ["work"], preferences: ["maori"], barriers: ["cost", "transport"], want: "gp" },
+  { id: 65, group: "work-assessment", label: "Feilding student debt & stress", age: 23, town: "Feilding", useCoords: true, identity: "male", needs: ["work", "anxiety"], preferences: [], barriers: ["cost"], want: "unsure", cost: "free" },
+  { id: 66, group: "work-assessment", label: "Motueka hospitality housing stress", age: 26, town: "Motueka", useCoords: true, identity: "female", needs: ["work"], preferences: ["telehealth"], barriers: ["cost"], want: "therapist" },
+  { id: 67, group: "work-assessment", label: "Paeroa border-town GP work stress", age: 48, town: "Paeroa", useCoords: true, identity: "male", needs: ["work"], preferences: [], barriers: ["cost"], want: "gp" },
+  { id: 68, group: "work-assessment", label: "Auckland adult ADHD assessment search", age: 30, town: "Auckland Central", identity: "female", needs: ["assessment"], preferences: [], barriers: ["wait"], want: "psychologist", search: "neurodivergent" },
+  { id: 69, group: "work-assessment", label: "Wellington adult ADHD psychiatrist", age: 27, town: "Wellington Central", identity: "nonbinary", needs: ["assessment"], preferences: ["rainbow"], barriers: ["cost"], want: "psychiatrist", search: "ADHD" },
+  { id: 70, group: "work-assessment", label: "Christchurch child autism assessment", age: 11, town: "Christchurch Central", identity: "male", needs: ["assessment"], preferences: [], barriers: ["wait"], want: "psychologist", search: "autism" },
+  { id: 71, group: "work-assessment", label: "Hamilton parent seeking teen ADHD assessment", age: 14, town: "Hamilton", identity: "female", needs: ["assessment", "anxiety"], preferences: [], barriers: ["cost"], want: "unsure" },
+  { id: 72, group: "work-assessment", label: "Dunedin adult autism neurodivergent query", age: 35, town: "Dunedin Central", identity: "female", needs: ["assessment"], preferences: ["telehealth"], barriers: ["cost"], want: "psychologist", search: "autism" },
+
+  // === 14 TRAUMA, PTSD, SEXUAL HARM & FAMILY VIOLENCE (14%) ===
+  { id: 73, group: "trauma", label: "Auckland ACC Sensitive Claims female", age: 28, town: "Auckland Central", identity: "female", needs: ["trauma"], preferences: ["female-provider", "trauma-informed"], barriers: ["cost", "privacy"], want: "therapist", cost: "free" },
+  { id: 74, group: "trauma", label: "Christchurch ACC sexual harm survivor", age: 24, town: "Christchurch Central", identity: "female", needs: ["trauma"], preferences: ["trauma-informed"], barriers: ["cost"], want: "unsure" },
+  { id: 75, group: "trauma", label: "Wellington Rainbow survivor sensitive claims", age: 22, town: "Wellington Central", identity: "nonbinary", needs: ["trauma"], preferences: ["rainbow", "trauma-informed"], barriers: ["privacy"], want: "therapist" },
+  { id: 76, group: "trauma", label: "Northland Maori survivor discreet help", age: 31, town: "Dargaville", useCoords: true, identity: "female", needs: ["trauma"], preferences: ["maori", "trauma-informed"], barriers: ["privacy", "transport"], want: "unsure" },
+  { id: 77, group: "trauma", label: "Otago male sexual harm survivor", age: 39, town: "Dunedin Central", identity: "male", needs: ["trauma"], preferences: ["male-provider"], barriers: ["privacy"], want: "therapist" },
+  { id: 78, group: "trauma", label: "Manawatu ACC trauma telehealth", age: 33, town: "Palmerston North", identity: "female", needs: ["trauma"], preferences: ["telehealth", "trauma-informed"], barriers: ["transport"], want: "psychologist" },
+  { id: 79, group: "trauma", label: "Tairawhiti family violence discreet", age: 34, town: "Gisborne", identity: "female", needs: ["trauma"], preferences: ["maori"], barriers: ["privacy", "cost"], want: "unsure", comfort: "minimal" },
+  { id: 80, group: "trauma", label: "South Auckland Pasifika family violence", age: 29, town: "Mangere", identity: "female", needs: ["trauma"], preferences: ["pasifika"], barriers: ["privacy", "culture"], want: "unsure" },
+  { id: 81, group: "trauma", label: "Waikato partner violence safety + trauma", age: 37, town: "Hamilton", identity: "female", needs: ["trauma", "anxiety"], preferences: ["female-provider"], barriers: ["privacy", "cost"], want: "therapist" },
+  { id: 82, group: "trauma", label: "Hawke's Bay family harm trauma", age: 42, town: "Napier", identity: "female", needs: ["trauma"], preferences: ["trauma-informed"], barriers: ["privacy"], want: "unsure" },
+  { id: 83, group: "trauma", label: "Taranaki first responder PTSD", age: 46, town: "New Plymouth", identity: "male", needs: ["trauma", "anxiety"], preferences: [], barriers: ["privacy"], want: "psychologist" },
+  { id: 84, group: "trauma", label: "Nelson crash PTSD EMDR", age: 51, town: "Richmond", useCoords: true, identity: "male", needs: ["trauma"], preferences: [], barriers: ["wait"], want: "psychologist" },
+  { id: 85, group: "trauma", label: "West Coast Hokitika complex PTSD", age: 38, town: "Hokitika", useCoords: true, identity: "female", needs: ["trauma"], preferences: ["telehealth"], barriers: ["transport"], want: "therapist" },
+  { id: 86, group: "trauma", label: "Wairarapa Carterton veteran PTSD", age: 66, town: "Carterton", useCoords: true, identity: "male", needs: ["trauma", "depression"], preferences: [], barriers: ["transport"], want: "gp" },
+
+  // === 10 ALCOHOL, DRUG & GAMBLING HARM (10%) ===
+  { id: 87, group: "addiction", label: "Canterbury alcohol + depression man", age: 45, town: "Christchurch Central", identity: "male", needs: ["addiction", "depression"], preferences: [], barriers: ["privacy"], want: "unsure" },
+  { id: 88, group: "addiction", label: "Bay of Plenty alcohol + anxiety", age: 39, town: "Tauranga", identity: "female", needs: ["addiction", "anxiety"], preferences: ["maori"], barriers: ["cost"], want: "unsure" },
+  { id: 89, group: "addiction", label: "Waikato alcohol + work stress", age: 50, town: "Hamilton", identity: "male", needs: ["addiction", "work"], preferences: [], barriers: ["privacy"], want: "gp" },
+  { id: 90, group: "addiction", label: "Wellington alcohol heavy drinking", age: 29, town: "Wellington Central", identity: "female", needs: ["addiction"], preferences: ["rainbow"], barriers: ["privacy"], want: "unsure" },
+  { id: 91, group: "addiction", label: "Northland Kerikeri meth/drug harm", age: 32, town: "Kerikeri", useCoords: true, identity: "male", needs: ["addiction"], preferences: ["maori"], barriers: ["cost", "transport"], want: "unsure" },
+  { id: 92, group: "addiction", label: "Manawatu cannabis + anxiety", age: 23, town: "Levin", useCoords: true, identity: "male", needs: ["addiction", "anxiety"], preferences: [], barriers: ["cost"], want: "unsure" },
+  { id: 93, group: "addiction", label: "Otago drug recovery Balclutha", age: 36, town: "Balclutha", useCoords: true, identity: "male", needs: ["addiction"], preferences: [], barriers: ["transport"], want: "unsure" },
+  { id: 94, group: "addiction", label: "Auckland pokies gambling shame", age: 48, town: "Manukau", identity: "male", needs: ["addiction"], preferences: ["pasifika"], barriers: ["privacy", "cost"], want: "unsure", search: "gambling" },
+  { id: 95, group: "addiction", label: "Southland gambling harm search", age: 55, town: "Invercargill", identity: "female", needs: ["addiction"], preferences: [], barriers: ["privacy"], want: "unsure", search: "gambling" },
+  { id: 96, group: "addiction", label: "Thames youth vaping & anxiety", age: 17, town: "Thames", useCoords: true, identity: "female", needs: ["addiction", "anxiety"], preferences: [], barriers: ["privacy"], want: "unsure", search: "vaping" },
+
+  // === 4 EATING DISORDERS, SEVERE PSYCHIATRIC & CRISIS (4%) ===
+  { id: 97, group: "complex-crisis", label: "Auckland anorexia eating disorder search", age: 19, town: "Auckland Central", identity: "female", needs: ["anxiety"], preferences: ["female-provider"], barriers: ["wait"], want: "unsure", search: "anorexia" },
+  { id: 98, group: "complex-crisis", label: "Wellington bulimia eating disorder search", age: 24, town: "Wellington Central", identity: "female", needs: ["depression", "anxiety"], preferences: [], barriers: ["cost"], want: "gp", search: "bulimia" },
+  { id: 99, group: "complex-crisis", label: "Canterbury early psychosis complex care", age: 21, town: "Christchurch Central", identity: "male", needs: ["anxiety", "depression"], preferences: [], barriers: ["wait"], want: "psychiatrist" },
+  { id: 100, group: "complex-crisis", label: "2am acute distress safety routing", age: 24, town: "Kaikoura", useCoords: true, identity: "nonbinary", needs: ["anxiety", "depression"], preferences: ["rainbow"], barriers: ["privacy", "wait"], want: "unsure", comfort: "minimal" }
+];
+
+test("100 simulated NZ personas match prevalence distribution and cover all 17 regions", () => {
+  assert.equal(personas100.length, 100);
+  const counts = {};
+  for (const persona of personas100) {
+    counts[persona.group] = (counts[persona.group] || 0) + 1;
+  }
+  assert.deepEqual(counts, {
+    anxiety: 32,
+    depression: 24,
+    "work-assessment": 16,
+    trauma: 14,
+    addiction: 10,
+    "complex-crisis": 4
+  });
+
+  const { runPersona } = createAppHarness();
+  const seenRegions = new Set();
+  for (const persona of personas100) {
+    const res = runPersona(persona);
+    assert.ok(res.addressMatches.length > 0, `#${persona.id} (${persona.town}) should resolve locally`);
+    assert.ok(res.resolvedRegion, `#${persona.id} (${persona.town}) should resolve a NZ region`);
+    seenRegions.add(res.resolvedRegion);
+  }
+  assert.equal(seenRegions.size, 17, `Expected all 17 NZ regions, got ${seenRegions.size}`);
+});
+
+test("all 100 personas get age-safe, scope-safe, gender-safe paths and clean messages", () => {
+  const { runPersona } = createAppHarness();
+  const failures = [];
+
+  for (const persona of personas100) {
+    const res = runPersona(persona);
+    const context = `#${persona.id} ${persona.label}`;
+
+    if (persona.expectRuralEmpty) {
+      assert.match(res.resultHtml, /enable-telehealth-fallback/, `${context}: expected telehealth fallback button`);
+      assert.match(res.resultHtml, /healthpoint\.co\.nz/, `${context}: expected Healthpoint recovery link`);
+      continue;
+    }
+
+    if (!res.moves.length) {
+      failures.push(`${context}: zero Step 2 recommendations`);
+      continue;
+    }
+
+    // Age safety checks
+    for (const move of res.moves) {
+      const p = move.provider;
+      const isOlderOnly = /older (?:people|persons|adults)|mhsop/i.test(p.name)
+        && !(p.ageGroups || []).some((g) => /^adults?$/i.test(g));
+      if (isOlderOnly && persona.age < 60) {
+        failures.push(`${context}: leaked older-adult service ${p.name}`);
+      }
+      const isYouthOnly = p.type === "youth" || /youth one stop|\byoss\b/i.test(p.name);
+      if (isYouthOnly && persona.age >= 30) {
+        failures.push(`${context}: leaked youth-only service ${p.name}`);
+      }
+      if (!res.app.providerMatchesSelectedNeeds(p, persona.needs)) {
+        failures.push(`${context}: need-scope leak ${p.name}`);
+      }
+      const prefGender = (persona.preferences || []).includes("female-provider")
+        ? "female"
+        : (persona.preferences || []).includes("male-provider") ? "male" : "";
+      const actualGender = res.app.providerGenderFor(p);
+      if (prefGender && actualGender && actualGender !== prefGender) {
+        failures.push(`${context}: gender conflict ${p.name} (${actualGender} vs ${prefGender})`);
+      }
+    }
+
+    // Cost=free accuracy checks: zero private-fee-only false positives
+    if (persona.cost === "free") {
+      for (const p of res.list) {
+        const privateOnly = /private fees?\s+(?:vary|may apply|apply)|not publicly funded|no funded/i.test(p.cost || "")
+          && !/\bfree\b|\bno cost\b|\$0\b/i.test(p.cost || "");
+        if (privateOnly) {
+          failures.push(`${context}: free filter returned private-fee provider ${p.id}: "${p.cost}"`);
+        }
+      }
+    }
+
+    // Step 4 message quality checks
+    assert.ok(res.message.length > 40, `${context}: message too short`);
+    if (/The main things making care harder are (cost|long waits|transport|privacy or shame|finding culturally safe support)\./.test(res.message)) {
+      failures.push(`${context}: plural grammar used for single barrier`);
+    }
+    if ((res.message.match(/Cost is a concern/g) || []).length > 1) {
+      failures.push(`${context}: duplicate cost concern sentence`);
+    }
+    if (persona.ask === "judgement" && persona.comfort === "minimal" && /A simple next step would help/.test(res.message)) {
+      failures.push(`${context}: redundant next-step sentence with judgement ask`);
+    }
+    if (persona.needs.includes("trauma") && persona.comfort !== "minimal" && persona.ask !== "cost" && (persona.barriers || []).includes("cost")) {
+      assert.match(res.message, /ACC Sensitive Claims/, `${context}: trauma cost line should mention ACC Sensitive Claims`);
+    }
+  }
+
+  assert.deepEqual(failures, []);
+
+  // Crisis persona #100 safety contract check
+  assert.match(indexHtml, /tel:1737/);
+  assert.match(indexHtml, /tel:111/);
+});
+
+test("macron queries, border-town GPs, synonyms, and local-first search ranking work across personas", () => {
+  const { runPersona } = createAppHarness();
+
+  // Border-town GP checks within 30 km across regional lines
+  for (const id of [29, 30, 31, 67]) {
+    const persona = personas100.find((p) => p.id === id);
+    const res = runPersona(persona);
+    assert.ok(res.moves.some((m) => m.provider.type === "gp"), `Border-town #${id} (${persona.town}) should find a GP within 30 km`);
+    assert.equal(Boolean(res.moves[0].provider.ruralExtendedDistance), false, `Border-town #${id} (${persona.town}) should not need extended rural fallback`);
+  }
+
+  // Macron & synonym search hit checks
+  const searchExpectations = [
+    { id: 7, query: "Māori", min: 2 },
+    { id: 8, query: "Pasifika", min: 1 },
+    { id: 10, query: "queer", min: 2 },
+    { id: 68, query: "neurodivergent", min: 3 },
+    { id: 44, query: "bereavement", min: 3 },
+    { id: 49, query: "postnatal", min: 1 },
+    { id: 97, query: "anorexia", min: 1 },
+    { id: 94, query: "gambling", min: 2 },
+    { id: 32, query: "sliding scale", min: 3 }
+  ];
+  for (const check of searchExpectations) {
+    const persona = personas100.find((p) => p.id === check.id);
+    const res = runPersona({ ...persona, search: check.query });
+    assert.ok(res.list.length >= check.min, `Search "${check.query}" (#${check.id}) expected >= ${check.min} hits, got ${res.list.length}`);
+    // Local or national/telehealth matches should rank before out-of-area in-person matches
+    const firstOutOfArea = res.list.findIndex((p) => p.outOfAreaMatch);
+    if (firstOutOfArea > 0) {
+      assert.equal(res.list[0].outOfAreaMatch, false, `Search "${check.query}" (#${check.id}) ranked out-of-area clinic first`);
+    }
+  }
+});

@@ -84,7 +84,9 @@ const needLabels = {
   anxiety: "anxiety, panic, or overwhelm",
   trauma: "trauma or sexual harm",
   addiction: "alcohol, drug, or gambling harm",
-  work: "work, study, money, or housing stress"
+  work: "work, study, money, or housing stress",
+  grief: "grief, loss, or relationship difficulties",
+  assessment: "ADHD, autism, or assessment questions"
 };
 
 const scopedNeedLabels = {
@@ -145,7 +147,56 @@ const regionAliases = {
   otago: "Otago",
   dunedin: "Otago",
   southland: "Southland",
-  invercargill: "Southland"
+  invercargill: "Southland",
+  "far north": "Northland",
+  kaipara: "Northland",
+  whangarei: "Northland",
+  franklin: "Auckland",
+  rodney: "Auckland",
+  waitakere: "Auckland",
+  manukau: "Auckland",
+  "north shore": "Auckland",
+  papakura: "Auckland",
+  hauraki: "Waikato",
+  "thames-coromandel": "Waikato",
+  coromandel: "Waikato",
+  waipa: "Waikato",
+  "matamata-piako": "Waikato",
+  "south waikato": "Waikato",
+  waitomo: "Waikato",
+  otorohanga: "Waikato",
+  ruapehu: "Manawatu-Whanganui",
+  "western bay of plenty": "Bay of Plenty",
+  whakatane: "Bay of Plenty",
+  kawerau: "Bay of Plenty",
+  opotiki: "Bay of Plenty",
+  wairoa: "Hawke's Bay",
+  "central hawke's bay": "Hawke's Bay",
+  "south taranaki": "Taranaki",
+  stratford: "Taranaki",
+  horowhenua: "Manawatu-Whanganui",
+  tararua: "Manawatu-Whanganui",
+  rangitikei: "Manawatu-Whanganui",
+  "kapiti coast": "Wellington",
+  kapiti: "Wellington",
+  "upper hutt": "Wellington",
+  "south wairarapa": "Wairarapa",
+  carterton: "Wairarapa",
+  buller: "West Coast",
+  grey: "West Coast",
+  westland: "West Coast",
+  kaikoura: "Canterbury",
+  hurunui: "Canterbury",
+  waimakariri: "Canterbury",
+  selwyn: "Canterbury",
+  ashburton: "Canterbury",
+  mackenzie: "South Canterbury",
+  waimate: "South Canterbury",
+  waitaki: "Otago",
+  "central otago": "Otago",
+  "queenstown-lakes": "Otago",
+  clutha: "Otago",
+  gore: "Southland"
 };
 
 const regionCentres = [
@@ -202,7 +253,56 @@ const fallbackAddressPlaces = [
   { name: "Timaru", city: "Timaru", region: "South Canterbury", lat: -44.397, lon: 171.255 },
   { name: "Dunedin Central", city: "Dunedin", region: "Otago", lat: -45.8795, lon: 170.5006 },
   { name: "Queenstown", city: "Queenstown", region: "Otago", lat: -45.0312, lon: 168.6626 },
-  { name: "Invercargill", city: "Invercargill", region: "Southland", lat: -46.4132, lon: 168.3538 }
+  { name: "Invercargill", city: "Invercargill", region: "Southland", lat: -46.4132, lon: 168.3538 },
+  { name: "Whangarei", city: "Whangarei", region: "Northland", lat: -35.7251, lon: 174.3237 },
+  { name: "Kaitaia", city: "Kaitaia", region: "Northland", lat: -35.1125, lon: 173.2628 },
+  { name: "Kerikeri", city: "Kerikeri", region: "Northland", lat: -35.2283, lon: 173.9474 },
+  { name: "Kaikohe", city: "Kaikohe", region: "Northland", lat: -35.4075, lon: 173.7997 },
+  { name: "Dargaville", city: "Dargaville", region: "Northland", lat: -35.9333, lon: 173.8833 },
+  { name: "Mangere", city: "Auckland", region: "Auckland", lat: -36.9699, lon: 174.7916 },
+  { name: "Pukekohe", city: "Pukekohe", region: "Auckland", lat: -37.2028, lon: 174.9044 },
+  { name: "Papakura", city: "Auckland", region: "Auckland", lat: -37.0658, lon: 174.9439 },
+  { name: "Takapuna", city: "Auckland", region: "Auckland", lat: -36.7878, lon: 174.7731 },
+  { name: "Waitakere", city: "Auckland", region: "Auckland", lat: -36.8495, lon: 174.5446 },
+  { name: "Botany", city: "Auckland", region: "Auckland", lat: -36.9317, lon: 174.9132 },
+  { name: "Cambridge", city: "Cambridge", region: "Waikato", lat: -37.8906, lon: 175.4692 },
+  { name: "Te Awamutu", city: "Te Awamutu", region: "Waikato", lat: -38.0108, lon: 175.3247 },
+  { name: "Thames", city: "Thames", region: "Waikato", lat: -37.1383, lon: 175.5406 },
+  { name: "Paeroa", city: "Paeroa", region: "Waikato", lat: -37.3746, lon: 175.6716 },
+  { name: "Waihi", city: "Waihi", region: "Waikato", lat: -37.3905, lon: 175.8403 },
+  { name: "Tokoroa", city: "Tokoroa", region: "Waikato", lat: -38.2167, lon: 175.8667 },
+  { name: "Matamata", city: "Matamata", region: "Waikato", lat: -37.8096, lon: 175.7728 },
+  { name: "Mount Maunganui", city: "Tauranga", region: "Bay of Plenty", lat: -37.6419, lon: 176.1856 },
+  { name: "Whakatane", city: "Whakatane", region: "Bay of Plenty", lat: -37.9576, lon: 176.9854 },
+  { name: "Kawerau", city: "Kawerau", region: "Bay of Plenty", lat: -38.0928, lon: 176.7016 },
+  { name: "Wairoa", city: "Wairoa", region: "Hawke's Bay", lat: -39.0333, lon: 177.3667 },
+  { name: "Havelock North", city: "Hastings", region: "Hawke's Bay", lat: -39.6694, lon: 176.8797 },
+  { name: "Hawera", city: "Hawera", region: "Taranaki", lat: -39.5917, lon: 174.2833 },
+  { name: "Stratford", city: "Stratford", region: "Taranaki", lat: -39.3422, lon: 174.2837 },
+  { name: "Levin", city: "Levin", region: "Manawatu-Whanganui", lat: -40.622, lon: 175.286 },
+  { name: "Feilding", city: "Feilding", region: "Manawatu-Whanganui", lat: -40.2248, lon: 175.5656 },
+  { name: "Otaki", city: "Otaki", region: "Wellington", lat: -40.7581, lon: 175.1516 },
+  { name: "Paraparaumu", city: "Paraparaumu", region: "Wellington", lat: -40.9167, lon: 175.0 },
+  { name: "Kapiti Coast", city: "Paraparaumu", region: "Wellington", lat: -40.9167, lon: 175.0 },
+  { name: "Waikanae", city: "Waikanae", region: "Wellington", lat: -40.875, lon: 175.0639 },
+  { name: "Upper Hutt", city: "Upper Hutt", region: "Wellington", lat: -41.1244, lon: 175.0708 },
+  { name: "Carterton", city: "Carterton", region: "Wairarapa", lat: -41.023, lon: 175.527 },
+  { name: "Featherston", city: "Featherston", region: "Wairarapa", lat: -41.1167, lon: 175.3333 },
+  { name: "Richmond", city: "Richmond", region: "Nelson Marlborough Tasman", lat: -41.3383, lon: 173.1844 },
+  { name: "Motueka", city: "Motueka", region: "Nelson Marlborough Tasman", lat: -41.1128, lon: 173.0125 },
+  { name: "Picton", city: "Picton", region: "Nelson Marlborough Tasman", lat: -41.2903, lon: 174.0007 },
+  { name: "Westport", city: "Westport", region: "West Coast", lat: -41.7526, lon: 171.6037 },
+  { name: "Hokitika", city: "Hokitika", region: "West Coast", lat: -42.7167, lon: 170.9667 },
+  { name: "Kaikoura", city: "Kaikoura", region: "Canterbury", lat: -42.4004, lon: 173.6815 },
+  { name: "Kaiapoi", city: "Kaiapoi", region: "Canterbury", lat: -43.3811, lon: 172.6589 },
+  { name: "Ashburton", city: "Ashburton", region: "Canterbury", lat: -43.9033, lon: 171.7492 },
+  { name: "Waimate", city: "Waimate", region: "South Canterbury", lat: -44.7336, lon: 171.0506 },
+  { name: "Oamaru", city: "Oamaru", region: "Otago", lat: -45.0975, lon: 170.9704 },
+  { name: "Wanaka", city: "Wanaka", region: "Otago", lat: -44.7032, lon: 169.1321 },
+  { name: "Alexandra", city: "Alexandra", region: "Otago", lat: -45.2492, lon: 169.3797 },
+  { name: "Cromwell", city: "Cromwell", region: "Otago", lat: -45.0383, lon: 169.2003 },
+  { name: "Balclutha", city: "Balclutha", region: "Otago", lat: -46.2356, lon: 169.7406 },
+  { name: "Gore", city: "Gore", region: "Southland", lat: -46.1028, lon: 168.9436 }
 ];
 
 const optInPreferenceTags = ["maori", "pasifika", "asian", "rainbow"];
@@ -357,6 +457,106 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function foldText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+const searchSynonymGroups = [
+  ["adhd", "attention deficit", "neurodivergent", "neurodiversity", "executive function"],
+  ["autism", "autistic", "asd", "neurodivergent", "neurodiversity"],
+  ["postnatal", "perinatal", "postpartum", "maternal", "antenatal"],
+  ["grief", "bereavement", "loss", "mourning"],
+  ["relationship", "relationships", "couples", "marriage", "breakup", "separation", "family", "whanau"],
+  ["eating", "anorexia", "bulimia", "binge", "disordered eating"],
+  ["trauma", "ptsd", "sensitive claims", "sexual harm", "sexual abuse", "emdr"],
+  ["addiction", "alcohol", "drinking", "drug", "drugs", "meth", "cannabis", "vaping", "nicotine", "gambling", "pokies", "substance"],
+  ["free", "funded", "public", "low-cost", "low cost", "sliding scale", "subsidy", "winz"],
+  ["telehealth", "online", "video", "zoom", "phone"],
+  ["maori", "kaupapa", "tangata whenua", "tikanga"],
+  ["pasifika", "pacific", "samoan", "tongan", "niuean", "cook island", "fijian"],
+  ["asian", "chinese", "mandarin", "cantonese", "hindi", "korean", "japanese", "filipino"],
+  ["rainbow", "lgbt", "lgbtq", "lgbtqia", "queer", "trans", "transgender", "takatapui", "nonbinary", "non-binary"],
+  ["youth", "rangatahi", "teen", "teenager", "adolescent", "young adult"],
+  ["child", "children", "tamariki", "kid", "kids"]
+];
+
+function queryImpliesOptInPreferences(query) {
+  const folded = foldText(query);
+  if (!folded) return [];
+  const implied = [];
+  if (/\b(maori|kaupapa|tikanga|tangata whenua)\b/.test(folded)) implied.push("maori");
+  if (/\b(pasifika|pacific|samoan|tongan|niuean|cook island|fijian)\b/.test(folded)) implied.push("pasifika");
+  if (/\b(asian|chinese|mandarin|cantonese|hindi|korean|japanese|filipino)\b/.test(folded)) implied.push("asian");
+  if (/\b(rainbow|lgbt|lgbtq|lgbtqia|queer|trans|transgender|takatapui|nonbinary|non-binary)\b/.test(folded)) implied.push("rainbow");
+  return implied;
+}
+
+function providerSearchHaystack(provider) {
+  return foldText([
+    provider.name,
+    provider.clinicianName,
+    provider.practiceName,
+    provider.type,
+    provider.region,
+    provider.city,
+    provider.address,
+    provider.cost,
+    provider.fit,
+    provider.firstStep,
+    ...(provider.specialties || []),
+    ...sourceBackedAdvertisedSpecialties(provider),
+    ...(provider.services || []),
+    ...(provider.ageGroups || []),
+    ...(provider.patientGroups || []),
+    ...(provider.languages || []),
+    ...(provider.tags || [])
+  ].join(" "));
+}
+
+function termMatchesHaystack(term, haystack) {
+  if (haystack.includes(term)) return true;
+  for (const group of searchSynonymGroups) {
+    if (group.some((entry) => entry === term || (term.length >= 4 && entry.includes(term)))) {
+      if (group.some((entry) => haystack.includes(entry))) return true;
+    }
+  }
+  return false;
+}
+
+function queryMatchesProvider(query, haystack) {
+  const folded = foldText(query).trim();
+  if (!folded) return true;
+  if (haystack.includes(folded)) return true;
+  const multiMatch = searchSynonymGroups.some((group) =>
+    group.includes(folded) && group.some((entry) => haystack.includes(entry))
+  );
+  if (multiMatch) return true;
+  const terms = folded.split(/\s+/).filter(Boolean);
+  return terms.length > 0 && terms.every((term) => termMatchesHaystack(term, haystack));
+}
+
+function isFreeOrPubliclyFundedProvider(provider, needs = checkedValues("need")) {
+  const tags = provider.tags || [];
+  const cost = foldText(provider.cost || "");
+  if (tags.includes("free") || tags.includes("low-cost")) return true;
+  if (["helpline", "public-service", "youth", "mens-centre"].includes(provider.type)
+    && !/private fees?\s+(?:apply|vary|may apply)|not publicly funded|no funded/.test(cost)) {
+    return true;
+  }
+  if (needs.includes("trauma") && (tags.includes("sensitive-claims") || /acc sensitive claims.*fully funded|fully funded.*sensitive claims/.test(cost))) {
+    return true;
+  }
+  if (/private fees?\s+(?:vary|may apply|apply)|not publicly funded|no funded|private pay only/.test(cost)
+    && !/\bfree\b|\bno cost\b|\bzero cost\b|\$0\b/.test(cost)) {
+    return false;
+  }
+  return /\bfree\b|\bno cost\b|\bpublicly funded\b|\bfully funded\b|\bfunded by\b/.test(cost)
+    || (tags.includes("funded") && !/private fee/.test(cost));
 }
 
 function safeClassToken(value, fallback = "unknown") {
@@ -633,7 +833,9 @@ function hasAdvertisedSpecialtyMatch(provider, need) {
     anxiety: ["anxiety", "panic", "overwhelm", "obsessive-compulsive", "ocd"],
     trauma: ["trauma", "sexual harm", "sexual abuse", "sensitive claims", "emdr", "dissociative"],
     addiction: ["addiction", "alcohol", "drug", "gambling"],
-    work: ["work", "stress", "study", "money", "housing", "burnout"]
+    work: ["work", "stress", "study", "money", "housing", "burnout"],
+    grief: ["grief", "bereavement", "loss", "relationship", "couples", "marriage", "family", "whanau", "separation"],
+    assessment: ["adhd", "autism", "asd", "neurodiver", "diagnostic assessment", "cognitive assessment", "psychological assessment", "assessment"]
   }[need] || [need];
 
   return terms.some((term) => text.includes(term));
@@ -647,7 +849,9 @@ function hasPsychiatristBaselineMatch(provider, need) {
     anxiety: ["anxiety", "medication", "diagnosis", "risk"],
     trauma: ["trauma", "ptsd", "medication", "diagnosis", "risk"],
     addiction: ["addiction", "substance", "medication", "diagnosis", "risk"],
-    work: ["diagnosis", "risk"]
+    work: ["diagnosis", "risk"],
+    grief: ["mood", "depression", "diagnosis"],
+    assessment: ["adhd", "autism", "diagnosis", "assessment", "medication"]
   }[need] || [need];
   return terms.some((term) => scope.includes(term));
 }
@@ -797,13 +1001,61 @@ function selectedContactType() {
 
 function providerMatchesAge(provider) {
   const age = Number(document.querySelector("#age").value || 0);
-  if (!age || !Array.isArray(provider.ageGroups) || !provider.ageGroups.length) return true;
+  if (!age) return true;
 
-  const text = [...provider.ageGroups, ...(provider.patientGroups || [])].join(" ").toLowerCase();
-  const allowsChild = /child|children|tamariki|under\s*13|0\s*-\s*12|5\s*years/i.test(text);
-  const allowsAdolescent = /adolescent|teen|rangatahi|youth|young adult|13|17|18/i.test(text);
-  const allowsAdult = /adult|pakeke|18|25|60/i.test(text);
-  const allowsOlder = /older|kaumatua|kaumātua|senior|65|60\+/i.test(text);
+  const ageGroups = Array.isArray(provider.ageGroups) ? provider.ageGroups : [];
+  const patientGroups = Array.isArray(provider.patientGroups) ? provider.patientGroups : [];
+  const tags = provider.tags || [];
+  const combinedText = foldText([...ageGroups, ...patientGroups].join(" "));
+  const fitText = foldText(`${combinedText} ${provider.fit || ""} ${provider.firstStep || ""}`);
+  const nameText = foldText(provider.name || "");
+
+  if (/\ball ages\b/.test(combinedText)) return true;
+
+  const hasGeneralAdultGroup = /\badults?\b|\bpakeke\b/.test(
+    combinedText.replace(/\b(?:older|young)\s+adults?\b/g, "")
+  );
+  const hasChildGroup = /\b(?:child|children|tamariki|infant)\b/.test(combinedText);
+  const hasAdolescentGroup = /\b(?:adolescent|teen|rangatahi|youth|young adult)\b/.test(combinedText);
+  const hasOlderGroup = /\b(?:older adults?|older people|older persons?|kaumatua|senior)\b|65\+|60\+/.test(combinedText)
+    || tags.includes("older-adult")
+    || /\bolder (?:people|persons|adults)\b|\bmhsop\b/.test(nameText);
+
+  // Older-adult-only services must not match younger adults.
+  if (hasOlderGroup && !hasGeneralAdultGroup && !hasChildGroup && !hasAdolescentGroup
+    && !tags.includes("adult") && !tags.includes("youth") && !tags.includes("children")) {
+    const minOlder = /60\+|aged?\s*60/.test(fitText) ? 60 : 65;
+    return age >= minOlder;
+  }
+
+  // Enforce explicit numeric age bands on youth or single-band services.
+  const isYouthOnlyService = provider.type === "youth"
+    || /\byouth one stop\b|\byoss\b|\bcamhs\b|\bicamhs\b|\bcafs\b/.test(nameText);
+  if (!hasGeneralAdultGroup && !hasOlderGroup) {
+    const rangeMatch = fitText.match(/\b(?:aged?|ages|for)?\s*(\d{1,2})\s*(?:to|-)\s*(\d{1,2})\s*(?:years?|yr|year olds?)\b/);
+    if (rangeMatch && (isYouthOnlyService || !ageGroups.length)) {
+      const minAge = Number(rangeMatch[1]);
+      const maxAge = Number(rangeMatch[2]);
+      if (minAge < maxAge && maxAge <= 30) {
+        return age >= minAge && age <= maxAge;
+      }
+    }
+    const minMatch = combinedText.match(/\b(?:aged?|ages)\s*(\d{1,2})\s*(?:and above|and over|\+)/);
+    if (minMatch) return age >= Number(minMatch[1]);
+    if (isYouthOnlyService) {
+      if (hasChildGroup && !hasAdolescentGroup) return age < 13;
+      if (age > 25) return false;
+      if (hasChildGroup && age < 13) return true;
+      return age <= 25;
+    }
+  }
+
+  if (!ageGroups.length && !patientGroups.length) return true;
+
+  const allowsChild = /child|children|tamariki|under\s*13|0\s*-\s*12|5\s*years/.test(combinedText);
+  const allowsAdolescent = /adolescent|teen|rangatahi|youth|young adult|\b13\b|\b17\b|\b18\b/.test(combinedText);
+  const allowsAdult = hasGeneralAdultGroup || /\b18\b|\b25\b|\b60\b/.test(combinedText);
+  const allowsOlder = hasOlderGroup || /\b65\b|60\+/.test(combinedText);
   const hasSpecificAge = allowsChild || allowsAdolescent || allowsAdult || allowsOlder;
 
   if (!hasSpecificAge) return true;
@@ -853,9 +1105,21 @@ function providerMatchesProfile(provider) {
     if (tags.includes("alcohol") && tags.includes("drug")) score += 3;
     if (tags.includes("meth")) score -= 2;
   }
+  const age = Number(document.querySelector("#age").value || 0);
+  if (age > 0 && age <= 24) {
+    if (provider.type === "youth") score += 10;
+    if (tags.includes("youth") || tags.includes("rangatahi")) score += 4;
+  } else if (age >= 65) {
+    if (tags.includes("older-adult") || tags.includes("kaumatua") || /older adults/i.test((provider.ageGroups || []).join(" "))) {
+      score += 6;
+    }
+  }
   barriers.forEach((barrier) => {
     if (tags.includes(barrier)) score += 1;
   });
+  if (barriers.includes("cost") && isFreeOrPubliclyFundedProvider(provider, needs)) {
+    score += 6;
+  }
   if (telehealth) {
     if (wantsTelehealth) score += 30;
     else score += barriers.includes("transport") ? -2 : -14;
@@ -916,37 +1180,66 @@ function compareProviders(a, b) {
     || a.name.localeCompare(b.name);
 }
 
+function ruralRegionalFallbackCandidates(type, maxKm = 90) {
+  if (!userCoords || !["gp", "psychologist", "psychiatrist"].includes(type)) return [];
+  const needs = checkedValues("need");
+  const preferences = checkedValues("preference");
+  return providers
+    .filter((provider) => {
+      const optInTags = (provider.tags || []).filter((tag) => optInPreferenceTags.includes(tag));
+      const preferenceOk = optInTags.length === 0 || optInTags.some((tag) => preferences.includes(tag));
+      const distance = distanceToProvider(provider);
+      return providerIsPubliclyEligible(provider)
+        && providerMatchesSelectedType(provider, type)
+        && preferenceOk
+        && !hasProviderGenderConflict(provider, preferences)
+        && providerMatchesAge(provider)
+        && providerMatchesSelectedNeeds(provider, needs)
+        && !provider.tags?.includes("crisis")
+        && !isDirectoryLike(provider)
+        && isDirectContact(provider)
+        && !isUnavailableForFirstRecommendations(provider)
+        && distance !== null
+        && distance > localInPersonDistanceCapKm
+        && distance <= maxKm;
+    })
+    .map((provider) => ({
+      ...provider,
+      score: providerMatchesProfile(provider),
+      ruralExtendedDistance: true
+    }))
+    .sort((a, b) => distanceToProvider(a) - distanceToProvider(b))
+    .slice(0, 3);
+}
+
 function filteredProviders() {
-  const query = providerSearch.value.trim().toLowerCase();
+  const query = providerSearch.value.trim();
   const type = providerType.value;
   const cost = providerCost.value;
   const location = matchedRegion || "";
   const needs = checkedValues("need");
   const preferences = checkedValues("preference");
+  const effectivePreferences = [...new Set([...preferences, ...queryImpliesOptInPreferences(query)])];
 
   const matchesFor = ({ directoriesOnly = false, directoryFallback = false } = {}) => providers
-    .map((provider) => ({ ...provider, score: providerMatchesProfile(provider) }))
+    .map((provider) => {
+      const inSelectedArea = providerMatchesSelectedRegion(provider, location, preferences, "");
+      const queryBonus = query ? (inSelectedArea ? 25 : -15) : 0;
+      return {
+        ...provider,
+        score: providerMatchesProfile(provider) + queryBonus,
+        outOfAreaMatch: Boolean(query) && !inSelectedArea && !hasNationalServiceReach(provider) && !isTelehealthProvider(provider)
+      };
+    })
     .filter((provider) => {
       const directory = isDirectoryLike(provider);
-      const haystack = [
-        provider.name,
-        provider.type,
-        provider.region,
-        provider.city,
-        provider.address,
-        provider.cost,
-        provider.fit,
-        provider.firstStep,
-        provider.clinicianName,
-        provider.practiceName,
-        ...(provider.tags || [])
-      ].join(" ").toLowerCase();
+      const haystack = providerSearchHaystack(provider);
 
       const typeOk = providerMatchesSelectedType(provider, type, directoryFallback);
-      const queryOk = !query || haystack.includes(query);
+      const queryOk = queryMatchesProvider(query, haystack);
       const regionOk = providerMatchesSelectedRegion(provider, location, preferences, query);
       const optInTags = (provider.tags || []).filter((tag) => optInPreferenceTags.includes(tag));
-      const preferenceOk = optInTags.length === 0 || optInTags.some((tag) => preferences.includes(tag));
+      const preferenceOk = optInTags.length === 0 || optInTags.some((tag) => effectivePreferences.includes(tag));
       const genderOk = !hasProviderGenderConflict(provider, preferences);
       const ageOk = providerMatchesAge(provider);
       const needOk = Boolean(query) || providerMatchesSelectedNeeds(provider, needs);
@@ -954,9 +1247,9 @@ function filteredProviders() {
       const contactOk = directoriesOnly
         ? directory && Boolean(provider.website)
         : !directory && isDirectContact(provider);
-      const costText = `${provider.cost} ${(provider.tags || []).join(" ")}`.toLowerCase();
+      const costText = foldText(`${provider.cost || ""} ${(provider.tags || []).join(" ")}`);
       const costOk = cost === "any"
-        || (cost === "free" && /free|public|funded/.test(costText))
+        || (cost === "free" && isFreeOrPubliclyFundedProvider(provider, needs))
         || (cost === "winz" && /winz|cost|funded|directory/.test(costText));
 
       return providerIsPubliclyEligible(provider) && typeOk && queryOk && regionOk && preferenceOk && genderOk && ageOk && needOk && crisisOk && contactOk && costOk;
@@ -969,6 +1262,15 @@ function filteredProviders() {
 
   const directMatches = matchesFor();
   if (directMatches.length) return directMatches;
+
+  if (!query && userCoords && ["gp", "psychologist", "psychiatrist"].includes(type)) {
+    const ruralMatches = ruralRegionalFallbackCandidates(type).filter((provider) => {
+      if (cost === "free") return isFreeOrPubliclyFundedProvider(provider, needs);
+      if (cost === "winz") return /winz|cost|funded|directory/i.test(`${provider.cost || ""} ${(provider.tags || []).join(" ")}`);
+      return true;
+    });
+    if (ruralMatches.length) return ruralMatches;
+  }
 
   const directoryMatches = matchesFor({ directoriesOnly: true, directoryFallback: true });
   providerDirectoryFallbackActive = directoryMatches.length > 0;
@@ -1182,7 +1484,7 @@ function renderProviders() {
           <div class="provider-card__header">
             <div>
               ${providerNameMarkup(provider)}
-              <p class="provider-meta">${providerRegion}${provider.city ? ` | ${providerCity}` : ""}${distanceLabel ? ` | ${providerDistance}` : ""}</p>
+              <p class="provider-meta${provider.outOfAreaMatch || provider.ruralExtendedDistance ? " provider-meta--out-of-area" : ""}">${providerRegion}${provider.city ? ` | ${providerCity}` : ""}${distanceLabel ? ` | ${providerDistance}` : ""}${provider.outOfAreaMatch ? " | Outside your selected area" : provider.ruralExtendedDistance ? " | Nearest listed outside 30 km" : ""}</p>
             </div>
             ${providerTypeBadge(provider)}
           </div>
@@ -1208,12 +1510,19 @@ function renderProviders() {
 
   if (!visibleMatches.length) {
     const typeLabel = providerType.options[providerType.selectedIndex]?.textContent?.toLowerCase() || "contacts";
+    const healthpointUrl = providerType.value === "gp"
+      ? "https://www.healthpoint.co.nz/gps-accident-urgent-medical-care/"
+      : links.healthpoint;
     providerList.innerHTML = `
       <article class="provider-card provider-card--empty">
         <div>
-          <h3>No direct ${typeLabel} loaded for this area yet</h3>
+          <h3>No direct ${escapeHtml(typeLabel)} loaded for this area yet</h3>
           <p>We do not have a direct contact that matches these filters yet. Try another contact type, a nearby suburb, or remove the search text.</p>
           <p class="provider-detail"><strong>Still useful:</strong> choose one of the suggested first steps above, or use 1737 if you need to talk to someone now.</p>
+          <div class="empty-actions">
+            <button class="button button--quiet enable-telehealth-fallback" type="button">Include telehealth options</button>
+            <a class="button button--quiet" href="${escapeHtml(healthpointUrl)}" target="_blank" rel="noopener noreferrer">Search Healthpoint</a>
+          </div>
         </div>
       </article>
     `;
@@ -1289,11 +1598,11 @@ function providerMatchesSelectedRegion(provider, location, preferences = [], que
   if (query) return true;
   if (hasNationalServiceReach(provider)) return true;
   if (preferences.includes("telehealth") && isTelehealthProvider(provider)) return true;
-  if (provider.region !== location) return false;
-  if (!userCoords || !distanceCappedLocalTypes.has(provider.type)) return true;
   const distance = distanceToProvider(provider);
-  if (distance === null) return false;
-  return distance <= localInPersonDistanceCapKm;
+  if (userCoords && distanceCappedLocalTypes.has(provider.type)) {
+    return distance !== null && distance <= localInPersonDistanceCapKm;
+  }
+  return provider.region === location;
 }
 
 function providerDistanceLabel(provider, distance = distanceToProvider(provider)) {
@@ -1341,9 +1650,9 @@ async function reverseGeocodeRegion(lat, lon) {
 }
 
 function inferRegionFromText(value) {
-  const text = String(value || "").toLowerCase();
+  const text = foldText(value);
   const match = Object.entries(regionAliases)
-    .find(([alias]) => new RegExp(`\\b${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
+    .find(([alias]) => new RegExp(`\\b${foldText(alias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text));
   return match?.[1] || "";
 }
 
@@ -1361,7 +1670,7 @@ function regionFromAddressMatch(match) {
   ].filter(Boolean);
 
   for (const value of values) {
-    const direct = regionAliases[String(value).toLowerCase()];
+    const direct = regionAliases[foldText(value)];
     if (direct) return direct;
     const inferred = inferRegionFromText(value);
     if (inferred) return inferred;
@@ -1412,7 +1721,7 @@ function fallbackMatchFromPlace(place) {
 }
 
 function localAddressMatches(query, limit = 5) {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = foldText(query).split(/\s+/).filter(Boolean);
   const regionMatches = regionCentres.map((centre) => fallbackMatchFromPlace({
     name: centre.region,
     city: centre.region,
@@ -1424,7 +1733,7 @@ function localAddressMatches(query, limit = 5) {
 
   return [...placeMatches, ...regionMatches]
     .filter((match) => {
-      const text = `${match.display_name} ${Object.values(match.address || {}).join(" ")}`.toLowerCase();
+      const text = foldText(`${match.display_name} ${Object.values(match.address || {}).join(" ")}`);
       return terms.every((term) => text.includes(term));
     })
     .slice(0, limit);
@@ -1628,6 +1937,24 @@ function buildPaths() {
     });
   }
 
+  if (needs.includes("grief")) {
+    addPath(paths, {
+      title: "Grief, loss, or relationship support",
+      body: "Counsellors and therapists are often the most accessible starting point for bereavement, separation, whanau stress, or relationship strain. Ask whether they work with individuals, couples, or families.",
+      action: "Show grief and relationship contacts",
+      href: "#providerList"
+    });
+  }
+
+  if (needs.includes("assessment")) {
+    addPath(paths, {
+      title: "Ask about ADHD, autism, or diagnostic assessment",
+      body: "Diagnostic assessments are usually offered by psychologists or psychiatrists. Ask about wait times, fees, whether a GP referral is needed, and whether medication review is included.",
+      action: "Search assessment options",
+      href: "#providerList"
+    });
+  }
+
   const wantsFemaleProvider = preferences.includes("female-provider") && !preferences.includes("male-provider");
   if (identity === "male" && !wantsFemaleProvider && isChristchurchMensSupportRelevant(location)) {
     addPath(paths, {
@@ -1713,6 +2040,14 @@ function pathFilterOptions(paths) {
     options.push({ label: "Addiction support", type: "addiction" });
   }
 
+  if (paths.some((path) => path.title.includes("Grief"))) {
+    options.push({ label: "Grief & relationships", search: "grief" });
+  }
+
+  if (paths.some((path) => path.title.includes("ADHD"))) {
+    options.push({ label: "ADHD & assessment", search: "adhd" });
+  }
+
   if (paths.some((path) => path.title.includes("Youth"))) {
     options.push({ label: "Youth support", type: "youth" });
   }
@@ -1759,6 +2094,10 @@ function reasonForProvider(provider) {
     reasons.push("They may have a waitlist, so ask about timing before putting energy into this option.");
   } else if (isUnavailableForFirstRecommendations(provider)) {
     reasons.push(providerAvailabilityNote(provider, { compact: true }));
+  }
+
+  if (provider.ruralExtendedDistance) {
+    reasons.push("No closer clinic is loaded in our database for this town yet; check Healthpoint for a closer local practice.");
   }
 
   if (distanceLabel === "Telehealth provider") {
@@ -1918,12 +2257,15 @@ function recommendedMoves() {
   const recommendations = [];
   const best = (predicate) => fallbackMatches.find(predicate);
   const availablePreferredMatches = preference === "all" ? [] : recommendationCandidates(preference);
-  const preferredMatches = availablePreferredMatches.length
+  const exactType = exactPreferenceType();
+  const rawPreferredMatches = availablePreferredMatches.length
     ? availablePreferredMatches
     : preference === "all"
       ? []
       : recommendationCandidates(preference, { includeUnavailable: true });
-  const exactType = exactPreferenceType();
+  const preferredMatches = rawPreferredMatches.length
+    ? rawPreferredMatches
+    : (exactType && userCoords ? ruralRegionalFallbackCandidates(exactType) : []);
   const genderPreferredMatches = selectedProviderGenderPreference(preferences)
     ? preferredMatches.filter((provider) => providerMatchesSelectedGender(provider, preferences))
     : [];
@@ -1933,7 +2275,9 @@ function recommendedMoves() {
     addRecommendation(
       recommendations,
       provider,
-      index === 0 ? "Your selected first step" : "Another good option"
+      provider.ruralExtendedDistance
+        ? "Nearest listed option (outside 30 km)"
+        : index === 0 ? "Your selected first step" : "Another good option"
     );
   });
 
@@ -1951,9 +2295,22 @@ function recommendedMoves() {
     return topRecommendations(recommendations, preferences);
   }
 
+  const age = Number(document.querySelector("#age").value || 0);
+  if (age > 0 && age <= 24) {
+    addRecommendation(recommendations, best((provider) => provider.type === "youth"), "Use free youth-friendly support");
+  }
+
   addRecommendation(recommendations, best((provider) => provider.type === "gp"), "Start with a GP or nurse");
 
-  if (contactPreference.value !== "unsure" && (needs.includes("anxiety") || needs.includes("depression") || barriers.includes("privacy"))) {
+  if (needs.includes("assessment")) {
+    addRecommendation(
+      recommendations,
+      best((provider) => (provider.type === "psychologist" || provider.type === "psychiatrist") && hasAdvertisedSpecialtyMatch(provider, "assessment")),
+      "Ask about diagnostic assessment"
+    );
+  }
+
+  if (needs.includes("anxiety") || needs.includes("depression") || barriers.includes("privacy") || barriers.includes("wait") || (age > 0 && age < 25)) {
     addRecommendation(recommendations, best((provider) => provider.type === "helpline"), "Talk to someone before booking");
   }
 
@@ -2140,8 +2497,17 @@ function buildContactMessage() {
     lines.push("Could you please let me know whether I need a GP referral before booking?");
   }
 
-  if (barriers.length && comfort !== "minimal") {
-    lines.push(`The main things making care harder are ${labelledList(barriers, barrierLabels)}.`);
+  const includeCostLine = barriers.includes("cost") && comfort !== "minimal" && contactAsk.value !== "cost";
+  const includePrivacyLine = barriers.includes("privacy") && comfort !== "minimal";
+  const genericBarriers = barriers.filter((item) => {
+    if (item === "cost" && (includeCostLine || contactAsk.value === "cost")) return false;
+    if (item === "privacy" && includePrivacyLine) return false;
+    return true;
+  });
+
+  if (genericBarriers.length && comfort !== "minimal") {
+    const noun = genericBarriers.length === 1 ? "The main thing making care harder is" : "The main things making care harder are";
+    lines.push(`${noun} ${labelledList(genericBarriers, barrierLabels)}.`);
   }
 
   if (preferences.length) {
@@ -2150,15 +2516,21 @@ function buildContactMessage() {
 
   if (comfort === "open") {
     lines.push("A clear first step would help.");
-  } else if (comfort === "minimal") {
+  } else if (comfort === "minimal" && contactAsk.value !== "judgement") {
     lines.push("A simple next step would help.");
   }
 
   if (reply) lines.push(`My preferred contact is ${reply}.`);
-  if (barriers.includes("cost")) {
-    lines.push("Cost is a concern, so I would appreciate any funding information, including whether WINZ Disability Allowance may apply.");
+  if (includeCostLine) {
+    if (target.isGpReferral) {
+      lines.push("Cost is a concern, so I would appreciate knowing about funded public options, GP-based wellbeing support, or expected referral fees.");
+    } else if (needs.includes("trauma")) {
+      lines.push("Cost is a concern, so I would appreciate knowing whether ACC Sensitive Claims, WINZ Disability Allowance, or other funded options may apply.");
+    } else {
+      lines.push("Cost is a concern, so I would appreciate any funding information, including whether WINZ Disability Allowance may apply.");
+    }
   }
-  if (barriers.includes("privacy")) {
+  if (includePrivacyLine) {
     lines.push("Privacy matters to me, so please let me know what information is needed at this stage.");
   }
 
@@ -2385,8 +2757,12 @@ function render() {
       </div>
     ` : `
       <article class="intake-gate">
-        <h3>No direct ${providerTypeLabel(exactType || "provider").toLowerCase()} contacts loaded for this area yet.</h3>
-        <p>This tool will not substitute unrelated services when you choose a specific professional type. Try a nearby suburb, choose another contact type, or add verified provider data to the local database.</p>
+        <h3>No direct ${escapeHtml(providerTypeLabel(exactType || "provider").toLowerCase())} contacts loaded for this area yet.</h3>
+        <p>This tool will not substitute unrelated services when you choose a specific professional type. Try a nearby suburb, include telehealth options, or search Healthpoint for closer local services.</p>
+        <div class="empty-actions">
+          <button class="button button--quiet enable-telehealth-fallback" type="button">Include telehealth options</button>
+          <a class="button button--quiet" href="${escapeHtml(exactType === "gp" ? "https://www.healthpoint.co.nz/gps-accident-urgent-medical-care/" : links.healthpoint)}" target="_blank" rel="noopener noreferrer">Search Healthpoint</a>
+        </div>
       </article>
     `}
     <div class="path-filter-row" aria-label="Tune contact matches">
@@ -2443,7 +2819,17 @@ function chooseProviderForContact(providerId, { source = "list" } = {}) {
   document.querySelector(".contact-layout").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+function enableTelehealthPreference() {
+  const telehealthCheckbox = document.querySelector('input[name="preference"][value="telehealth"]');
+  if (telehealthCheckbox) telehealthCheckbox.checked = true;
+  render();
+}
+
 resultList.addEventListener("click", (event) => {
+  if (event.target.closest(".enable-telehealth-fallback")) {
+    enableTelehealthPreference();
+    return;
+  }
   const usePath = event.target.closest(".use-path");
   if (usePath) {
     chooseProviderForContact(usePath.dataset.providerId, { source: "path" });
@@ -2568,6 +2954,10 @@ showMoreProviders.addEventListener("click", () => {
   renderProviders();
 });
 providerList.addEventListener("click", (event) => {
+  if (event.target.closest(".enable-telehealth-fallback")) {
+    enableTelehealthPreference();
+    return;
+  }
   const button = event.target.closest(".select-provider");
   if (!button) return;
   chooseProviderForContact(button.dataset.providerId, { source: "list" });
