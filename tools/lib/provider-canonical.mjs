@@ -27,7 +27,7 @@ function hash(value) {
 
 function personLikeName(value = "") {
   const text = String(value || "").trim();
-  if (!text || /\b(clinic|centre|center|service|services|group|trust|health|psychology|psychiatry|therapy|counselling|medical|programme|program|directory)\b/i.test(text)) return "";
+  if (!text || /\b(clinic|centre|center|service|services|group|trust|health|psychology|psychiatry|psychologists?|psychiatrists?|therapy|therapists?|counselling|counseling|counsellors?|counselors?|medical|doctors?|practices?|associates|partners|programme|program|directory)\b/i.test(text)) return "";
   return /^(?:Dr|Mr|Mrs|Ms|Miss|Mx|Prof(?:essor)?)?\s*[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){1,4}$/.test(text) ? text : "";
 }
 

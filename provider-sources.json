@@ -38,6 +38,6 @@
   "geocoding": {
     "cachePath": "data/geocode-cache.json",
     "rateLimitMs": 1100,
-    "userAgent": "CareFinderAotearoa/1.0 (https://github.com/johnfinnertynz/healthcare-finder-nz)"
+    "userAgent": "CareFinderAotearoa/1.0 (https://github.com/johnfinnerty-nz/healthcare-finder-nz)"
   }
 }

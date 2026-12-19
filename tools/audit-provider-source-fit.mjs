@@ -88,6 +88,19 @@ function sourceText(provider, { includeTags = false, includeAdvertisedSpecialtie
   ].join(" ").toLowerCase();
 }
 
+function verifiedSpecialtyEvidenceText(provider) {
+  return (Array.isArray(provider.advertisedSpecialtyEvidence) ? provider.advertisedSpecialtyEvidence : [])
+    .filter((item) => item
+      && typeof item === "object"
+      && /^https?:\/\//i.test(item.sourceUrl || "")
+      && ["high", "medium"].includes(item.confidence)
+      && item.needsManualReview !== true)
+    .map((item) => item.excerpt || "")
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
 function specialtySupportedBySource(specialty, text) {
   const value = normaliseText(specialty).toLowerCase();
   if (!value) return true;
@@ -337,10 +350,13 @@ function evaluateProvider(provider) {
   }
 
   if (["counsellor", "psychologist", "psychiatrist"].includes(provider.type)) {
-    const sourceBackedText = sourceText(provider, {
-      includeTags: false,
-      includeAdvertisedSpecialties: false
-    });
+    const sourceBackedText = [
+      sourceText(provider, {
+        includeTags: false,
+        includeAdvertisedSpecialties: false
+      }),
+      verifiedSpecialtyEvidenceText(provider)
+    ].filter(Boolean).join(" ");
     const unsupportedAdvertised = (provider.advertisedSpecialties || [])
       .filter((specialty) => !specialtySupportedBySource(specialty, sourceBackedText));
     if (unsupportedAdvertised.length) {

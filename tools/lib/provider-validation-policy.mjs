@@ -7,6 +7,7 @@ import {
   unique
 } from "./provider-evidence-scorer.mjs";
 import { defaultProviderValidation } from "./provider-canonical.mjs";
+import { publicUrlSyntaxError } from "./source-fetcher.mjs";
 
 export const VALIDATION_ENGINE_VERSION = "1.0.0";
 
@@ -142,6 +143,11 @@ export function isValidEmail(value = "") {
   return /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(String(value).trim());
 }
 
+export function isValidPublicHttpUrl(value = "") {
+  const text = String(value || "").trim();
+  return Boolean(text) && publicUrlSyntaxError(text) === "";
+}
+
 export function exactExcerptMatches(claim = {}, capturedText = "") {
   const excerpt = String(claim.excerpt || "");
   if (!excerpt || !capturedText) return false;
@@ -247,12 +253,16 @@ export function evaluateEvidenceClaim(claim, context = {}) {
   const isContact = ["phone", "text", "email", "website", "bookingUrl"].includes(claim.field);
   if (claim.field === "email" && !isValidEmail(claim.value)) reasons.push("invalid-email-format");
   if (["phone", "text"].includes(claim.field) && !isValidNzPhone(claim.value)) reasons.push("invalid-nz-phone-format");
+  if (["website", "bookingUrl"].includes(claim.field) && !isValidPublicHttpUrl(claim.value)) reasons.push("invalid-public-url");
   const directoryNavigation = provider.type === "directory"
     && claim.field === "website"
     && ["professional_directory", "healthpoint", "official_register", "ngo_directory"].includes(claim.sourceType);
   if (isContact && !directoryNavigation && !ownerSources.has(claim.sourceType) && !corroboratedClaim(claim, allClaims)) reasons.push("contact-not-owner-or-corroborated");
 
   if (claim.field === "availabilityStatus") {
+    if ((provider.type === "directory" || provider.tags?.includes("directory")) && claim.value === "accepting") {
+      reasons.push("directory-cannot-be-accepting");
+    }
     if (!ownerSources.has(claim.sourceType)) reasons.push("availability-not-provider-owned");
     if (!explicitAvailabilityEvidence(claim)) reasons.push("availability-not-explicit");
     if (claim.evidenceKind === "generic_booking_button") reasons.push("generic-booking-is-not-availability");

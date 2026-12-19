@@ -74,6 +74,27 @@ function addressSupportsStoredCoordinates(provider = {}, approvedAddress = "") {
     && provider.geocodeNeedsManualReview === false);
 }
 
+function narrowNeedScopeForApprovedTags(type, approvedTags) {
+  const hasGeneralMentalHealth = ["depression", "anxiety", "relationships", "grief"].some((tag) => approvedTags.has(tag));
+  const sexualHarmOnly = !hasGeneralMentalHealth
+    && !approvedTags.has("addiction")
+    && !approvedTags.has("work")
+    && ["sexual-harm", "sensitive-claims"].some((tag) => approvedTags.has(tag));
+  const addictionOnly = !hasGeneralMentalHealth
+    && !approvedTags.has("trauma")
+    && !approvedTags.has("work")
+    && (type === "addiction" || ["addiction", "alcohol", "drug", "gambling"].some((tag) => approvedTags.has(tag)));
+  const rehabWorkOnly = !hasGeneralMentalHealth
+    && !approvedTags.has("trauma")
+    && !approvedTags.has("addiction")
+    && ["rehabilitation", "return-to-work", "vocational"].some((tag) => approvedTags.has(tag));
+  return unique([
+    sexualHarmOnly ? "trauma" : "",
+    addictionOnly ? "addiction" : "",
+    rehabWorkOnly ? "work" : ""
+  ]);
+}
+
 function applyFieldLevelDecisions(provider, decision) {
   const output = stripInternalProviderFields(provider);
   const approved = decision.approvedClaims || {};
@@ -107,28 +128,29 @@ function applyFieldLevelDecisions(provider, decision) {
   }
 
   const approvedTags = new Set(arrayValue(approved.tags));
+  const retainPsychiatryService = ["public-service", "youth"].includes(output.type)
+    && Array.isArray(provider.tags)
+    && provider.tags.includes("psychiatry-service");
   output.tags = unique([
     output.type,
     output.type === "directory" ? "directory" : "",
+    retainPsychiatryService ? "psychiatry-service" : "",
     output.crisisOnly === true ? "crisis" : "",
     ...approvedTags,
     approved.onlineAvailable === true ? "telehealth" : ""
   ]);
-  output.needScope = unique([
-    ...[...approvedTags].filter((tag) => broadNeedTags.has(tag)),
-    ...([...approvedTags].some((tag) => ["sexual-harm", "sensitive-claims"].includes(tag)) ? ["trauma"] : []),
-    ...([...approvedTags].some((tag) => ["alcohol", "drug", "gambling"].includes(tag)) ? ["addiction"] : []),
-    ...([...approvedTags].some((tag) => ["rehabilitation", "return-to-work", "vocational"].includes(tag)) ? ["work"] : [])
-  ]);
+  output.needScope = narrowNeedScopeForApprovedTags(output.type, approvedTags);
 
   const specialtyClaims = acceptedEvidenceClaims(decision, "advertisedSpecialties");
   output.advertisedSpecialties = arrayValue(approved.advertisedSpecialties);
   output.advertisedSpecialtyEvidence = specialtyClaims.map((claim) => ({
     specialty: claim.value,
+    value: claim.value,
     sourceUrl: claim.sourceUrl,
     excerpt: claim.excerpt,
     capturedAt: claim.capturedAt,
-    confidence: claim.verification?.confidence || claim.confidence
+    confidence: claim.verification?.confidence || claim.confidence,
+    needsManualReview: false
   }));
   if (output.type === "psychiatrist") {
     output.specialtyTagsSource = specialtyClaims.length
@@ -177,7 +199,7 @@ function applyFieldLevelDecisions(provider, decision) {
     output.availabilityNeedsManualReview = false;
   }
 
-  if (output.type === "psychiatrist") {
+  if (output.type === "psychiatrist" || output.tags.includes("psychiatry-service")) {
     if (approved.referralType === "self") {
       output.referralType = "self";
       output.requiresReferral = false;

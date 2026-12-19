@@ -27,5 +27,6 @@ for (const entry of fs.readdirSync(output)) {
 for (const file of publicFiles) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));
 }
+fs.rmSync(path.join(output, "assets"), { recursive: true, force: true });
 fs.cpSync(path.join(root, "assets"), path.join(output, "assets"), { recursive: true });
 console.log(`Public site prepared in ${output}`);

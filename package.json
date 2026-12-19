@@ -59,5 +59,21 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "main": "script.js",
+  "directories": {
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnfinnerty-nz/healthcare-finder-nz.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/johnfinnerty-nz/healthcare-finder-nz/issues"
+  },
+  "homepage": "https://github.com/johnfinnerty-nz/healthcare-finder-nz#readme"
 }

@@ -11,6 +11,7 @@ import {
   baselinePsychiatristScopeNote,
   baselinePsychiatristScopeSource
 } from "../tools/lib/provider-scope.mjs";
+import { hasPublicGpShape, practiceDedupeKey } from "../tools/import-doctorpricer-gps.mjs";
 
 const providers = JSON.parse(fs.readFileSync("providers.json", "utf8"));
 const indexHtml = fs.readFileSync("index.html", "utf8");
@@ -185,6 +186,87 @@ function visibleMatches({ region, type = "all", preferences = [], needs = [], qu
 
 test("provider data validation script passes", () => {
   execFileSync(process.execPath, ["tools/validate-provider-data.mjs"], { stdio: "pipe" });
+});
+
+test("validate-provider-data separates schema/future errors from staleness warnings", () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "provider-validate-dates-"));
+  const base = {
+    id: "sample-clinic",
+    name: "Sample Clinic",
+    type: "psychologist",
+    region: "Auckland",
+    city: "Auckland",
+    phone: "09 555 0101",
+    website: "https://sample.nz",
+    cost: "Private",
+    tags: ["psychologist"],
+    needScope: [],
+    fit: "Psychology service.",
+    firstStep: "Call.",
+    source: "https://sample.nz",
+    verified: "2026-05",
+    lastVerified: "2026-05",
+    confidence: "medium",
+    sourceQuality: "provider-owned page",
+    needsManualVerification: true,
+    availabilityStatus: "not_published",
+    availabilityCheckedAt: "2026-05",
+    availabilitySource: "https://sample.nz",
+    availabilityNeedsManualReview: true
+  };
+  const stalePath = path.join(tempDir, "stale.json");
+  fs.writeFileSync(stalePath, JSON.stringify([base]));
+  const warnRun = execFileSync(process.execPath, ["tools/validate-provider-data.mjs", stalePath, "--as-of", "2026-12"], { encoding: "utf8" });
+  assert.match(warnRun, /WARN sample-clinic: verified month is older than 6 months/);
+  assert.match(warnRun, /Errors: 0\./);
+
+  assert.throws(() => execFileSync(process.execPath, ["tools/validate-provider-data.mjs", stalePath, "--as-of", "2026-12", "--strict-freshness"], { stdio: "pipe" }));
+
+  const futurePath = path.join(tempDir, "future.json");
+  fs.writeFileSync(futurePath, JSON.stringify([{ ...base, verified: "2099-01" }]));
+  assert.throws(() => execFileSync(process.execPath, ["tools/validate-provider-data.mjs", futurePath, "--as-of", "2026-12"], { stdio: "pipe" }));
+
+  const malformedPath = path.join(tempDir, "malformed.json");
+  fs.writeFileSync(malformedPath, JSON.stringify([{ ...base, verified: "2026-13" }]));
+  assert.throws(() => execFileSync(process.execPath, ["tools/validate-provider-data.mjs", malformedPath, "--as-of", "2026-12"], { stdio: "pipe" }));
+});
+
+test("known duplicate and campus student-health records stay excluded and DoctorPricer guards hold", () => {
+  const ids = new Set(providers.map((p) => p.id));
+  assert.equal(ids.has("dunedin-drew-crannitch-psychologists"), false);
+  assert.equal(ids.has("otago-drew-crannitch-psychologists"), true);
+  assert.equal(ids.has("gp-medplus-36-8303-174-7955"), false);
+  assert.equal(ids.has("gp-medplus-36-7977-174-7791"), true);
+  assert.equal(ids.has("gp-dargaville-medical-centre-36-1360-174-0248"), false);
+  assert.equal(ids.has("gp-dargaville-medical-centre-35-9286-173-8749"), true);
+  assert.equal(ids.has("gp-onerahi-family-healthcare-35-7695-174-4791"), false);
+  assert.equal(ids.has("gp-onerahi-family-healthcare-35-7550-174-3681"), true);
+  assert.equal(ids.has("gp-wintec-health-services-37-7604-175-2266"), false);
+  assert.equal(ids.has("gp-wintec-health-services-37-7889-175-2783"), false);
+
+  assert.equal(hasPublicGpShape({
+    name: "Wintec Health Services",
+    address: "51 Akoranga Road, Hamilton",
+    url: "https://www.wintec.ac.nz/",
+    pho: "Pinnacle"
+  }), false);
+  assert.equal(hasPublicGpShape({
+    name: "Campus Clinic",
+    address: "1 Main Street, Auckland",
+    url: "https://health.example.ac.nz/",
+    pho: "ProCare"
+  }), false);
+  assert.equal(hasPublicGpShape({
+    name: "Community Family Medical",
+    address: "1 Main Street, Auckland",
+    url: "https://communityfamily.co.nz/",
+    pho: "ProCare"
+  }), true);
+
+  assert.equal(
+    practiceDedupeKey({ name: "MEDPLUS", address: "327 Lake Road, Hauraki, Auckland 0622", phone: "09 489 2011" }),
+    practiceDedupeKey({ name: "MEDPLUS", address: "327 Lake Road, (Cnr Lake Rd and Jutland Rd), Hauraki", phone: "(09) 489 2011" })
+  );
 });
 
 test("provider source-fit audit passes without unallowlisted high-severity findings", () => {

@@ -263,7 +263,7 @@ function inferredClinicianName(name = "", type = "") {
   if (!["psychiatrist", "psychologist"].includes(type)) return "";
   const firstPart = String(name || "").split(/,|\s+-\s+/)[0].trim();
   if (/^(dr|prof|associate professor|mr|mrs|ms|miss)\b/i.test(firstPart)) return firstPart;
-  if (!/\b(clinic|centre|center|service|services|group|trust|health|psychology|psychiatry|therapy|counselling|counseling|medical|programme|program)\b/i.test(firstPart)
+  if (!/\b(clinic|centre|center|service|services|group|trust|health|psychology|psychiatry|psychologists?|psychiatrists?|therapy|therapists?|counselling|counseling|counsellors?|counselors?|medical|doctors?|practices?|associates|partners|programme|program)\b/i.test(firstPart)
     && /^[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){1,4}$/.test(firstPart)) return firstPart;
   return "";
 }

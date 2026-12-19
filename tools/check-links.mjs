@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const files = [
   "index.html",
@@ -6,6 +7,7 @@ const files = [
   "terms.html",
   "data-sources.html",
   "crisis.html",
+  "medium-healthcare-pitfalls.html",
   "README.md",
   "PROVIDER_DATABASE.md"
 ];
@@ -28,7 +30,7 @@ const transientBlockedHosts = new Set([
   "www.youthline.co.nz"
 ]);
 const authenticatedUrls = new Set([
-  "https://github.com/johnfinnertynz/healthcare-finder-nz"
+  "https://github.com/johnfinnerty-nz/healthcare-finder-nz"
 ]);
 
 function collectFromText(text) {
@@ -49,39 +51,43 @@ function isLocalDevUrl(value) {
   }
 }
 
-function projectFileForPublishedUrl(value) {
+export function projectFileForPublishedUrl(value) {
   try {
     const url = new URL(value);
-    if (url.hostname !== "johnfinnertynz.github.io") return "";
-    if (!url.pathname.startsWith("/healthcare-finder-nz/")) return "";
-    const page = decodeURIComponent(url.pathname.replace("/healthcare-finder-nz/", "")) || "index.html";
+    if (url.hostname !== "finnerty.me") return "";
+    if (url.pathname === "/care-finder" || url.pathname === "/care-finder/") return "index.html";
+    if (!url.pathname.startsWith("/care-finder/")) return "";
+    const page = decodeURIComponent(url.pathname.slice("/care-finder/".length));
     if (!page || page.endsWith("/")) return `${page}index.html`;
+    if (page.split(/[\\/]/).includes("..")) return "";
     return page;
   } catch {
     return "";
   }
 }
 
-for (const file of files) {
-  if (!fs.existsSync(file)) continue;
-  collectFromText(fs.readFileSync(file, "utf8"));
-}
+function collectProjectUrls() {
+  for (const file of files) {
+    if (!fs.existsSync(file)) continue;
+    collectFromText(fs.readFileSync(file, "utf8"));
+  }
 
-if (fs.existsSync("providers.json") && providerLinkMode !== "off") {
-  const providers = JSON.parse(fs.readFileSync("providers.json", "utf8"));
-  const providerUrls = providers
-    .flatMap((provider) => [
-      provider.website ? { url: provider.website, generatedGp: provider.importSource === "doctorpricer" } : null,
-      checkProviderSources && provider.source ? { url: provider.source, generatedGp: false } : null
-    ].filter(Boolean))
-    .filter((item) => /^https?:\/\//i.test(item.url));
+  if (fs.existsSync("providers.json") && providerLinkMode !== "off") {
+    const providers = JSON.parse(fs.readFileSync("providers.json", "utf8"));
+    const providerUrls = providers
+      .flatMap((provider) => [
+        provider.website ? { url: provider.website, generatedGp: provider.importSource === "doctorpricer" } : null,
+        checkProviderSources && provider.source ? { url: provider.source, generatedGp: false } : null
+      ].filter(Boolean))
+      .filter((item) => /^https?:\/\//i.test(item.url));
 
-  const mustCheck = providerUrls.filter((item) => !item.generatedGp).map((item) => item.url);
-  const generated = providerUrls.filter((item) => item.generatedGp).map((item) => item.url).sort();
-  const generatedLimit = providerLinkMode === "full" ? generated.length : Math.max(0, providerLinkLimit);
+    const mustCheck = providerUrls.filter((item) => !item.generatedGp).map((item) => item.url);
+    const generated = providerUrls.filter((item) => item.generatedGp).map((item) => item.url).sort();
+    const generatedLimit = providerLinkMode === "full" ? generated.length : Math.max(0, providerLinkLimit);
 
-  for (const url of mustCheck) urls.add(url);
-  for (const url of generated.slice(0, generatedLimit)) urls.add(url);
+    for (const url of mustCheck) urls.add(url);
+    for (const url of generated.slice(0, generatedLimit)) urls.add(url);
+  }
 }
 
 async function request(url, method, timeoutMs) {
@@ -222,26 +228,34 @@ async function checkAll(urlList) {
   return results;
 }
 
-const sortedUrls = [...urls].sort();
-const results = await checkAll(sortedUrls);
+export async function runCli() {
+  urls.clear();
+  collectProjectUrls();
+  const sortedUrls = [...urls].sort();
+  const results = await checkAll(sortedUrls);
 
-const broken = results.filter((result) => !result.ok && !result.blocked);
-const blocked = results.filter((result) => result.blocked);
-const redirected = results.filter((result) => result.ok && result.final && result.final !== result.url);
+  const broken = results.filter((result) => !result.ok && !result.blocked);
+  const blocked = results.filter((result) => result.blocked);
+  const redirected = results.filter((result) => result.ok && result.final && result.final !== result.url);
 
-for (const result of broken) {
-  const detail = [result.error, result.errorCode].filter(Boolean).join(":");
-  console.log(`BROKEN ${result.status} ${result.url}${detail ? ` (${detail})` : ""}`);
+  for (const result of broken) {
+    const detail = [result.error, result.errorCode].filter(Boolean).join(":");
+    console.log(`BROKEN ${result.status} ${result.url}${detail ? ` (${detail})` : ""}`);
+  }
+
+  for (const result of blocked) {
+    const detail = [result.error, result.errorCode].filter(Boolean).join(":");
+    console.log(`BLOCKED ${result.status} ${result.url}${detail ? ` (${detail})` : ""}`);
+  }
+
+  for (const result of redirected) {
+    console.log(`REDIRECT ${result.status} ${result.url} -> ${result.final}`);
+  }
+
+  console.log(`Checked ${results.length} links with concurrency ${linkCheckConcurrency}. Broken: ${broken.length}. Blocked by site: ${blocked.length}. Redirects: ${redirected.length}.`);
+  process.exitCode = broken.length ? 1 : 0;
 }
 
-for (const result of blocked) {
-  const detail = [result.error, result.errorCode].filter(Boolean).join(":");
-  console.log(`BLOCKED ${result.status} ${result.url}${detail ? ` (${detail})` : ""}`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await runCli();
 }
-
-for (const result of redirected) {
-  console.log(`REDIRECT ${result.status} ${result.url} -> ${result.final}`);
-}
-
-console.log(`Checked ${results.length} links with concurrency ${linkCheckConcurrency}. Broken: ${broken.length}. Blocked by site: ${blocked.length}. Redirects: ${redirected.length}.`);
-process.exitCode = broken.length ? 1 : 0;

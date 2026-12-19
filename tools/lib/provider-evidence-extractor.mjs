@@ -6,6 +6,17 @@ import {
   unique
 } from "./provider-evidence-scorer.mjs";
 import { detectAvailabilityFromText } from "./provider-availability.mjs";
+import { publicUrlSyntaxError } from "./source-fetcher.mjs";
+
+function safePublicUrl(candidate, base = "") {
+  try {
+    const parsed = new URL(candidate, base || undefined);
+    const value = parsed.toString();
+    return publicUrlSyntaxError(value) === "" ? value : "";
+  } catch {
+    return "";
+  }
+}
 
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const phonePattern = /(?:\+64|0)(?:[\s().-]*\d){7,10}/g;
@@ -198,15 +209,19 @@ export function extractProviderEvidence({ html = "", text = "", url = "", source
     claims.push(claim("address", address, context, { confidence: resolvedSourceType === "search_result" ? "low" : "medium" }));
   }
   for (const foundUrl of unique([...combined.matchAll(urlPattern)].map((match) => cleanUrl(match[0])))) {
-    if (!/linkedin\.com\/(?:in|company)\//i.test(foundUrl) || resolvedSourceType === "linkedIn_public") {
-      claims.push(claim("website", foundUrl, context, { confidence: resolvedSourceType === "search_result" ? "low" : "medium" }));
+    const safeUrl = safePublicUrl(foundUrl);
+    if (!safeUrl) continue;
+    if (!/linkedin\.com\/(?:in|company)\//i.test(safeUrl) || resolvedSourceType === "linkedIn_public") {
+      claims.push(claim("website", safeUrl, context, { confidence: resolvedSourceType === "search_result" ? "low" : "medium" }));
     }
   }
 
   const bookingMatch = html.match(/href=["']([^"']*(?:book|booking|appointment|cliniko|carepatron|halaxy|hotdoc|myindici)[^"']*)["']/i);
   if (bookingMatch) {
-    const bookingUrl = bookingMatch[1].startsWith("http") ? bookingMatch[1] : new URL(bookingMatch[1], url).toString();
-    claims.push(claim("bookingUrl", bookingUrl, context, { confidence: "medium", excerpt: "Booking or appointment link found on source page." }));
+    const bookingUrl = safePublicUrl(bookingMatch[1], url);
+    if (bookingUrl) {
+      claims.push(claim("bookingUrl", bookingUrl, context, { confidence: "medium", excerpt: "Booking or appointment link found on source page." }));
+    }
   }
 
   const availability = detectAvailabilityFromText(combined);

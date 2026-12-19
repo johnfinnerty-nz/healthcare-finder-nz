@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { buildCanonicalProviderDataset, refreshCanonicalProviderDataset } from "../tools/lib/provider-canonical.mjs";
+import {
+  buildCanonicalProviderDataset,
+  refreshCanonicalProviderDataset
+} from "../tools/lib/provider-canonical.mjs";
+import { auditProviders } from "../tools/audit-provider-source-fit.mjs";
 import {
   canonicaliseCrawlUrl,
   crawlProviderSite,
@@ -167,11 +171,186 @@ test("canonical refresh preserves internal claims and suppressed records while a
 });
 
 test("crawler URL safety blocks private, loopback, credential, local, and unusual-port targets", () => {
-  for (const ip of ["127.0.0.1", "10.2.3.4", "172.16.0.1", "192.168.1.1", "169.254.169.254", "::1", "fd00::1"]) assert.equal(isPrivateIpAddress(ip), true);
+  for (const ip of [
+    "127.0.0.1", "10.2.3.4", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+    "::1", "[::1]", "0:0:0:0:0:0:0:1", "0:0:0:0:0:0:0:0",
+    "::ffff:7f00:1", "::ffff:a9fe:a9fe", "64:ff9b::7f00:1", "fd00::1"
+  ]) assert.equal(isPrivateIpAddress(ip), true, `expected ${ip} to be private`);
+  assert.equal(isPrivateIpAddress("2404:6800:4006:80e::200e"), false);
+  assert.equal(publicUrlSyntaxError("http://[::ffff:127.0.0.1]/"), "private-address");
   assert.equal(publicUrlSyntaxError("http://127.0.0.1/source"), "private-address");
   assert.equal(publicUrlSyntaxError("https://user:pass@example.nz"), "url-credentials-not-allowed");
   assert.equal(publicUrlSyntaxError("https://provider.local"), "private-hostname");
   assert.equal(publicUrlSyntaxError("https://provider.nz:8443"), "non-standard-port");
+});
+
+test("evidence extractor ignores malformed and javascript booking URLs without throwing", () => {
+  const provider = { id: "clinic", name: "Safe Clinic", type: "psychologist", website: "https://safeclinic.nz" };
+  const malformedHtml = `<h1>Safe Clinic</h1><p>Registered psychologist.</p><a href="http://[broken">Book appointment</a>`;
+  const malformedPage = { url: "https://safeclinic.nz", finalUrl: "https://safeclinic.nz", text: malformedHtml, evidenceText: normaliseCapturedPageText(malformedHtml) };
+  const malformedClaims = extractDeterministicProviderClaims(provider, malformedPage, { sourceType: "provider_owned", domainIdentityVerified: true });
+  assert.equal(malformedClaims.some((claim) => claim.field === "bookingUrl"), false);
+
+  const jsHtml = `<h1>Safe Clinic</h1><p>Registered psychologist.</p><a href="javascript:openModal()">Book appointment</a>`;
+  const jsPage = { url: "https://safeclinic.nz", finalUrl: "https://safeclinic.nz", text: jsHtml, evidenceText: normaliseCapturedPageText(jsHtml) };
+  const jsClaims = extractDeterministicProviderClaims(provider, jsPage, { sourceType: "provider_owned", domainIdentityVerified: true });
+  assert.equal(jsClaims.some((claim) => claim.field === "bookingUrl"), false);
+});
+
+test("claim policy rejects invalid or private URLs and accepting directories", () => {
+  const clinic = { id: "clinic", name: "Example Clinic", type: "psychologist" };
+  for (const badUrl of ["javascript:alert(1)", "http://127.0.0.1/book"]) {
+    const claim = supportedClaim({ field: "bookingUrl", value: badUrl, excerpt: `Book at ${badUrl}` });
+    const policy = evaluateEvidenceClaim(claim, { provider: clinic, allClaims: [claim], now: new Date("2026-07-14T01:00:00.000Z") });
+    assert.equal(policy.accepted, false);
+    assert(policy.reasons.includes("invalid-public-url"));
+  }
+  const directory = { id: "dir", name: "Example Directory", type: "directory", tags: ["directory"] };
+  const dirClaim = supportedClaim({ field: "availabilityStatus", value: "accepting", excerpt: "We are currently accepting new clients." });
+  const dirPolicy = evaluateEvidenceClaim(dirClaim, { provider: directory, allClaims: [dirClaim], now: new Date("2026-07-14T01:00:00.000Z") });
+  assert.equal(dirPolicy.accepted, false);
+  assert(dirPolicy.reasons.includes("directory-cannot-be-accepting"));
+});
+
+test("projection keeps broad clinicians unscoped, narrows single-pathway services, retains psychiatry-service, and passes source-fit audit", () => {
+  const canonical = buildCanonicalProviderDataset([
+    {
+      id: "general-psych",
+      name: "General Psych",
+      type: "psychologist",
+      region: "Auckland",
+      city: "Auckland",
+      address: "10 Queen Street, Auckland",
+      phone: "09 555 0101",
+      website: "https://generalpsych.nz",
+      tags: ["psychologist"],
+      needScope: []
+    },
+    {
+      id: "sexual-harm-counsellor",
+      name: "Supportive Counselling",
+      type: "counsellor",
+      region: "Auckland",
+      city: "Auckland",
+      address: "20 Queen Street, Auckland",
+      phone: "09 555 0102",
+      website: "https://supportive.nz",
+      tags: ["counsellor"],
+      needScope: []
+    },
+    {
+      id: "regional-psych-team",
+      name: "Regional Mental Health Team",
+      type: "public-service",
+      region: "West Coast",
+      city: "Greymouth",
+      phone: "03 555 0103",
+      website: "https://healthnz.govt.nz/example",
+      tags: ["public-service", "psychiatry-service"],
+      referralType: "gp",
+      requiresReferral: true,
+      needScope: []
+    }
+  ]);
+
+  const evaluatedSpecialty = {
+    claimId: "spec-1",
+    field: "advertisedSpecialties",
+    value: "anxiety",
+    sourceUrl: "https://generalpsych.nz/about",
+    sourceType: "provider_owned",
+    excerpt: "General Psych specialises in anxiety and panic.",
+    capturedAt: "2026-12-19T00:00:00.000Z",
+    confidence: "high",
+    policy: { accepted: true }
+  };
+
+  const state = {
+    providers: {
+      "general-psych": {
+        status: "verified",
+        legacySafeguardsActive: false,
+        lastCheckedAt: "2026-12-19T00:00:00.000Z",
+        approvedClaims: {
+          name: "General Psych",
+          type: "psychologist",
+          region: "Auckland",
+          city: "Auckland",
+          address: "10 Queen Street, Auckland",
+          phone: "09 555 0101",
+          website: "https://generalpsych.nz",
+          tags: ["depression", "anxiety", "trauma"],
+          advertisedSpecialties: ["anxiety"]
+        },
+        evaluatedClaims: [evaluatedSpecialty],
+        reasons: ["Verified"]
+      },
+      "sexual-harm-counsellor": {
+        status: "verified",
+        legacySafeguardsActive: false,
+        lastCheckedAt: "2026-12-19T00:00:00.000Z",
+        approvedClaims: {
+          name: "Supportive Counselling",
+          type: "counsellor",
+          region: "Auckland",
+          city: "Auckland",
+          address: "20 Queen Street, Auckland",
+          phone: "09 555 0102",
+          website: "https://supportive.nz",
+          tags: ["sexual-harm", "sensitive-claims"]
+        },
+        evaluatedClaims: [],
+        reasons: ["Verified"]
+      },
+      "regional-psych-team": {
+        status: "limited",
+        legacySafeguardsActive: false,
+        lastCheckedAt: "2026-12-19T00:00:00.000Z",
+        approvedClaims: {
+          name: "Regional Mental Health Team",
+          type: "public-service",
+          region: "West Coast",
+          city: "Greymouth",
+          phone: "03 555 0103",
+          website: "https://healthnz.govt.nz/example",
+          tags: []
+        },
+        evaluatedClaims: [],
+        reasons: ["Limited"]
+      }
+    }
+  };
+
+  const projection = compilePublicProviderProjection(canonical, state, {
+    applyProviderIds: ["general-psych", "sexual-harm-counsellor", "regional-psych-team"]
+  });
+  const general = projection.providers.find((p) => p.id === "general-psych");
+  const sexualHarm = projection.providers.find((p) => p.id === "sexual-harm-counsellor");
+  const psychTeam = projection.providers.find((p) => p.id === "regional-psych-team");
+
+  assert.deepEqual(general.needScope, []);
+  assert.equal(general.advertisedSpecialtyEvidence[0].value, "anxiety");
+  assert.equal(general.advertisedSpecialtyEvidence[0].specialty, "anxiety");
+  const audit = auditProviders([general]);
+  assert.equal(audit.summary.highUnallowlisted, 0);
+  assert.deepEqual(sexualHarm.needScope, ["trauma"]);
+  assert.equal(psychTeam.tags.includes("psychiatry-service"), true);
+  assert.equal(psychTeam.requiresReferral, true);
+  assert.equal(psychTeam.referralType, "gp");
+});
+
+test("canonical dataset classifies plural practice titles as practices rather than clinicians", () => {
+  const canonical = buildCanonicalProviderDataset([
+    {
+      id: "otago-drew-crannitch-psychologists",
+      name: "Drew Crannitch Psychologists",
+      type: "psychologist",
+      website: "https://www.drewcrannitch.co.nz/"
+    }
+  ]);
+  assert.equal(canonical.clinicians.length, 0);
+  assert.equal(canonical.practices.length, 1);
+  assert.equal(canonical.providers[0]._canonical.clinicianId, "");
 });
 
 test("fetcher validates redirects and blocks a redirect into a private address", async () => {

@@ -308,6 +308,7 @@ function providerPageMatches(provider, page, domainResult) {
   if (pageIdentityMatchesProvider(provider, text)) return true;
   const providerUrls = canonicalProviderUrls(provider);
   const pageUrl = canonicaliseCrawlUrl(page.finalUrl || page.url);
+  if (!pageUrl) return false;
   if (providerUrls.includes(pageUrl)) return true;
   const pathname = new URL(pageUrl).pathname;
   return /\b(contact|service|fee|cost|referral|telehealth|appointment|booking|availability|about|team)\b/i.test(pathname)

@@ -4,7 +4,7 @@ import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { sourceDomain } from "./provider-evidence-scorer.mjs";
 
-export const defaultUserAgent = "CareFinderAotearoaProviderValidator/2.0 (+https://finnerty.me/care/)";
+export const defaultUserAgent = "CareFinderAotearoaProviderValidator/2.0 (+https://finnerty.me/care-finder/)";
 const blockedStatusCodes = new Set([401, 403, 407, 429]);
 const redirectStatusCodes = new Set([301, 302, 303, 307, 308]);
 const maxBytesDefault = 750_000;
@@ -13,8 +13,57 @@ export function isHttpUrl(value) {
   return /^https?:\/\//i.test(String(value || ""));
 }
 
+function parseIpv6Words(ip) {
+  let working = ip;
+  const lastColon = working.lastIndexOf(":");
+  if (lastColon !== -1 && working.includes(".")) {
+    const ipv4Tail = working.slice(lastColon + 1);
+    if (net.isIP(ipv4Tail) !== 4) return null;
+    const octets = ipv4Tail.split(".").map(Number);
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    working = `${working.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const halves = working.split("::");
+  if (halves.length > 2) return null;
+
+  const parseGroups = (part) => {
+    if (!part) return [];
+    const groups = part.split(":");
+    const parsed = [];
+    for (const group of groups) {
+      if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+      parsed.push(Number.parseInt(group, 16));
+    }
+    return parsed;
+  };
+
+  let words;
+  if (halves.length === 2) {
+    const left = parseGroups(halves[0]);
+    const right = parseGroups(halves[1]);
+    if (!left || !right) return null;
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    words = [...left, ...new Array(missing).fill(0), ...right];
+  } else {
+    words = parseGroups(working);
+    if (!words || words.length !== 8) return null;
+  }
+
+  return words.every((w) => w >= 0 && w <= 0xffff) ? words : null;
+}
+
+function embeddedIpv4(wHi, wLo) {
+  return `${(wHi >> 8) & 0xff}.${wHi & 0xff}.${(wLo >> 8) & 0xff}.${wLo & 0xff}`;
+}
+
 export function isPrivateIpAddress(value = "") {
-  const ip = String(value || "").trim().toLowerCase();
+  const raw = String(value || "").trim().toLowerCase();
+  const unbracketed = raw.replace(/^\[|\]$/g, "");
+  const hasZone = unbracketed.includes("%");
+  const ip = hasZone ? unbracketed.slice(0, unbracketed.indexOf("%")) : unbracketed;
   const family = net.isIP(ip);
   if (family === 4) {
     const parts = ip.split(".").map(Number);
@@ -34,10 +83,53 @@ export function isPrivateIpAddress(value = "") {
       || a >= 224;
   }
   if (family === 6) {
-    if (ip === "::" || ip === "::1") return true;
-    if (/^(?:fc|fd|fe[89ab]|ff)/i.test(ip.replace(/^\[/, ""))) return true;
-    const mapped = ip.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];
-    return mapped ? isPrivateIpAddress(mapped) : false;
+    if (hasZone) return true;
+    const words = parseIpv6Words(ip);
+    if (!words) return true;
+
+    const allZero0to6 = words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0
+      && words[4] === 0 && words[5] === 0 && words[6] === 0;
+    // Unspecified ::/128 and loopback ::1/128
+    if (allZero0to6 && (words[7] === 0 || words[7] === 1)) return true;
+
+    const zero0to4 = words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0;
+    // IPv4-mapped ::ffff:0:0/96
+    if (zero0to4 && words[5] === 0xffff) {
+      return isPrivateIpAddress(embeddedIpv4(words[6], words[7]));
+    }
+    // Deprecated IPv4-compatible ::/96
+    if (zero0to4 && words[5] === 0 && (words[6] !== 0 || words[7] > 1)) {
+      return isPrivateIpAddress(embeddedIpv4(words[6], words[7]));
+    }
+    // IPv4-translated ::ffff:0:0:0/96
+    if (words[0] === 0 && words[1] === 0 && words[2] === 0 && words[3] === 0 && words[4] === 0xffff && words[5] === 0) {
+      return isPrivateIpAddress(embeddedIpv4(words[6], words[7]));
+    }
+    // NAT64 64:ff9b::/96 and 64:ff9b:1::/48
+    if (words[0] === 0x0064 && words[1] === 0xff9b
+      && ((words[2] === 0 && words[3] === 0 && words[4] === 0 && words[5] === 0) || words[2] === 1)) {
+      return isPrivateIpAddress(embeddedIpv4(words[6], words[7]));
+    }
+    // 6to4 2002::/16
+    if (words[0] === 0x2002) {
+      return isPrivateIpAddress(embeddedIpv4(words[1], words[2]));
+    }
+    // Discard-only 100::/64
+    if (words[0] === 0x0100 && words[1] === 0 && words[2] === 0 && words[3] === 0) return true;
+    // Documentation 2001:db8::/32 and benchmarking 2001:2::/48
+    if (words[0] === 0x2001 && (words[1] === 0x0db8 || (words[1] === 0x0002 && words[2] === 0))) return true;
+    // ORCHIDv2 2001:20::/28
+    if (words[0] === 0x2001 && (words[1] & 0xfff0) === 0x0020) return true;
+    // Teredo 2001:0000::/32 (client IPv4 is bitwise inverted in words[6..7])
+    if (words[0] === 0x2001 && words[1] === 0x0000) {
+      if (isPrivateIpAddress(embeddedIpv4(words[6] ^ 0xffff, words[7] ^ 0xffff))) return true;
+    }
+    // Unique local fc00::/7, link-local fe80::/10, site-local fec0::/10, multicast ff00::/8
+    if ((words[0] & 0xfe00) === 0xfc00) return true;
+    if ((words[0] & 0xffc0) === 0xfe80) return true;
+    if ((words[0] & 0xffc0) === 0xfec0) return true;
+    if ((words[0] & 0xff00) === 0xff00) return true;
+    return false;
   }
   return false;
 }

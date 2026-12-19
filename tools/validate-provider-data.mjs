@@ -20,7 +20,30 @@ import {
 } from "./lib/provider-scope.mjs";
 import { isNewZealandCoordinate } from "./lib/provider-geocoder.mjs";
 
-const [, , providersPath = "providers.json"] = process.argv;
+const rawArgs = process.argv.slice(2);
+let providersPath = "providers.json";
+let strictFreshness = false;
+let asOfMonth = "";
+
+for (let index = 0; index < rawArgs.length; index += 1) {
+  const arg = rawArgs[index];
+  if (arg === "--strict-freshness") {
+    strictFreshness = true;
+  } else if (arg === "--as-of") {
+    asOfMonth = rawArgs[++index] || "";
+  } else if (arg.startsWith("--as-of=")) {
+    asOfMonth = arg.slice("--as-of=".length);
+  } else if (arg.startsWith("--")) {
+    throw new Error(`Unknown option: ${arg}`);
+  } else {
+    providersPath = arg;
+  }
+}
+
+if (asOfMonth && !/^\d{4}-(0[1-9]|1[0-2])$/.test(asOfMonth)) {
+  throw new Error(`Invalid --as-of value "${asOfMonth}". Expected YYYY-MM.`);
+}
+
 const providers = JSON.parse(fs.readFileSync(providersPath, "utf8"));
 
 const allowedTypes = new Set([
@@ -115,11 +138,41 @@ function urlPath(value) {
   }
 }
 
-function monthAge(value) {
-  if (!/^\d{4}-\d{2}$/.test(value || "")) return Infinity;
-  const [year, month] = value.split("-").map(Number);
+function referenceMonthTotal() {
+  if (asOfMonth) {
+    const [year, month] = asOfMonth.split("-").map(Number);
+    return year * 12 + month;
+  }
   const now = new Date();
-  return (now.getFullYear() - year) * 12 + (now.getMonth() + 1 - month);
+  const localTotal = now.getFullYear() * 12 + (now.getMonth() + 1);
+  const utcTotal = now.getUTCFullYear() * 12 + (now.getUTCMonth() + 1);
+  return Math.max(localTotal, utcTotal);
+}
+
+const currentMonthTotal = referenceMonthTotal();
+
+function isValidYearMonth(value) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value || "");
+}
+
+function monthAge(value) {
+  if (!isValidYearMonth(value)) return Infinity;
+  const [year, month] = value.split("-").map(Number);
+  return currentMonthTotal - (year * 12 + month);
+}
+
+function checkVerifiedMonth(provider, fieldName) {
+  const value = provider[fieldName];
+  if (!isValidYearMonth(value)) {
+    recordIssue(errors, provider, `${fieldName} must be formatted YYYY-MM (${value || "missing"})`);
+    return;
+  }
+  const age = monthAge(value);
+  if (age < 0) {
+    recordIssue(errors, provider, `${fieldName} month cannot be in the future (${value})`);
+  } else if (age > 6) {
+    recordIssue(strictFreshness ? errors : warnings, provider, `${fieldName} month is older than 6 months (${value})`);
+  }
 }
 
 function isMonthOrDate(value) {
@@ -161,8 +214,8 @@ if (!Array.isArray(providers)) {
     if (provider.website && !isUrl(provider.website)) recordIssue(errors, provider, "website must be an http(s) URL");
     if (provider.bookingUrl && !isUrl(provider.bookingUrl)) recordIssue(errors, provider, "bookingUrl must be an http(s) URL");
     if (provider.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(provider.email)) recordIssue(errors, provider, `invalid email "${provider.email}"`);
-    if (monthAge(provider.verified) > 6) recordIssue(errors, provider, `verified month is missing or older than 6 months (${provider.verified || "missing"})`);
-    if (monthAge(provider.lastVerified) > 6) recordIssue(errors, provider, `lastVerified month is missing or older than 6 months (${provider.lastVerified || "missing"})`);
+    checkVerifiedMonth(provider, "verified");
+    checkVerifiedMonth(provider, "lastVerified");
     if (provider.confidence && !allowedConfidence.has(provider.confidence)) recordIssue(errors, provider, `invalid confidence "${provider.confidence}"`);
     if (typeof provider.needsManualVerification !== "boolean") recordIssue(errors, provider, "needsManualVerification must be true or false");
     if (Object.hasOwn(provider, "advertisedSpecialties") && !Array.isArray(provider.advertisedSpecialties)) recordIssue(errors, provider, "advertisedSpecialties must be an array when present");

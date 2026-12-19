@@ -8,6 +8,25 @@ import {
 } from "./provider-evidence-scorer.mjs";
 import { detectAvailabilityFromText } from "./provider-availability.mjs";
 import { claimExpiresAt } from "./provider-validation-policy.mjs";
+import { publicUrlSyntaxError } from "./source-fetcher.mjs";
+
+function safePublicUrl(candidate, base = "") {
+  try {
+    const parsed = new URL(candidate, base || undefined);
+    const value = parsed.toString();
+    return publicUrlSyntaxError(value) === "" ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+function safePathname(candidate) {
+  try {
+    return new URL(candidate || "https://invalid.example").pathname;
+  } catch {
+    return "";
+  }
+}
 
 const needPatterns = {
   depression: /\b(depression|depressive disorders?|low mood|mood disorders?)\b/i,
@@ -168,7 +187,7 @@ function clinicianProfilePageMatches(provider = {}, page = {}) {
   const clinicianName = normaliseComparable(provider.clinicianName || "");
   if (!clinicianName) return false;
   const nameParts = clinicianName.split(" ").filter((part) => part.length >= 3);
-  const pathname = normaliseComparable(new URL(page.finalUrl || page.url || "https://invalid.example").pathname);
+  const pathname = normaliseComparable(safePathname(page.finalUrl || page.url));
   const urlMatch = nameParts.length >= 2 && nameParts.every((part) => pathname.includes(part));
   const headingText = [...String(page.text || "").matchAll(/<(?:title|h1)\b[^>]*>([\s\S]*?)<\/(?:title|h1)>/gi)]
     .map((match) => normaliseComparable(normaliseCapturedPageText(match[1])))
@@ -291,19 +310,21 @@ function contactClaims(provider, page, claims) {
     addClaim(claims, provider, page, "phone", phone, excerpt, { confidence: "high", evidenceKind: visibleExcerpt ? "visible_text" : "tel_attribute" });
   }
 
-  const bookingMatch = html.match(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>[\s\S]{0,180}?(?:book|appointment|availability)[\s\S]{0,180}?<\/a>/i);
+  const bookingMatch = html.match(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(?:(?!<\/a>)[\s\S]){0,180}?(?:book|appointment|availability)(?:(?!<\/a>)[\s\S]){0,180}?<\/a>/i);
   if (bookingMatch) {
-    const bookingUrl = new URL(bookingMatch[1], page.finalUrl || page.url).toString();
-    const excerpt = exactExcerpt(text, /\b(book|booking|appointment|check availability)\b/i) || bookingMatch[0].slice(0, 420);
-    addClaim(claims, provider, page, "bookingUrl", bookingUrl, excerpt, { confidence: "medium", evidenceKind: "generic_booking_button" });
+    const bookingUrl = safePublicUrl(bookingMatch[1], page.finalUrl || page.url);
+    if (bookingUrl) {
+      const excerpt = exactExcerpt(text, /\b(book|booking|appointment|check availability)\b/i) || bookingMatch[0].slice(0, 420);
+      addClaim(claims, provider, page, "bookingUrl", bookingUrl, excerpt, { confidence: "medium", evidenceKind: "generic_booking_button" });
+    }
   }
 
-  const pageUrl = page.finalUrl || page.url;
+  const pageUrl = safePublicUrl(page.finalUrl || page.url);
   const identityName = provider.practiceName || provider.clinicianName || provider.name || "";
   const identityPattern = normaliseComparable(identityName).split(" ").filter(Boolean)
     .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^\\n]{0,12}");
   const domainExcerpt = identityPattern ? exactExcerpt(text, new RegExp(identityPattern, "i")) : "";
-  if (domainExcerpt) addClaim(claims, provider, page, "website", new URL(pageUrl).origin, domainExcerpt, { confidence: "high" });
+  if (pageUrl && domainExcerpt) addClaim(claims, provider, page, "website", new URL(pageUrl).origin, domainExcerpt, { confidence: "high" });
 
   for (const entry of parseJsonLd(html)) for (const value of walkObjects(entry.value)) {
     const jsonName = value.name || value.legalName || "";

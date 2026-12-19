@@ -10,7 +10,7 @@ function javascriptFiles(directory) {
   });
 }
 
-const files = ["script.js", ...javascriptFiles("tools"), ...javascriptFiles("tests")];
+const files = ["script.js", ...javascriptFiles("admin"), ...javascriptFiles("tools"), ...javascriptFiles("tests")];
 
 let failed = false;
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { geocodeProviderRecords } from "./lib/provider-geocoder.mjs";
 import { withAvailabilityDefaults } from "./lib/provider-availability.mjs";
 import { confidenceByField, evidenceItem, sourceEvidenceShape } from "./lib/provider-evidence-scorer.mjs";
@@ -60,33 +61,27 @@ const regionSeeds = [
   { region: "Southland", city: "Invercargill", lat: -46.4132, lng: 168.3538 }
 ];
 
-const args = process.argv.slice(2);
-const dryRun = args.includes("--dry-run");
-const noGeocode = args.includes("--no-geocode");
-const replaceSource = args.includes("--replace-source");
-const positional = args.filter((arg) => !arg.startsWith("--"));
-const providersPath = positional[0] || "providers.json";
-const rateLimitMs = numberOption("--rate-limit-ms", DEFAULT_RATE_LIMIT_MS);
-const age = numberOption("--age", DEFAULT_AGE);
-const csc = stringOption("--csc", String(DEFAULT_CSC));
-const onlyRegion = stringOption("--region", "");
-const seedList = onlyRegion
-  ? regionSeeds.filter((seed) => seed.region.toLowerCase() === onlyRegion.toLowerCase())
-  : regionSeeds;
+let cliOptions = {
+  args: [],
+  dryRun: false,
+  noGeocode: false,
+  replaceSource: false,
+  providersPath: "providers.json",
+  rateLimitMs: DEFAULT_RATE_LIMIT_MS,
+  age: DEFAULT_AGE,
+  csc: String(DEFAULT_CSC),
+  onlyRegion: "",
+  seedList: regionSeeds
+};
 
-if (!seedList.length) {
-  console.error(`No DoctorPricer seed matched region "${onlyRegion}".`);
-  process.exit(1);
-}
-
-function numberOption(name, fallback) {
+function numberOption(args, name, fallback) {
   const index = args.indexOf(name);
   if (index === -1 || !args[index + 1]) return fallback;
   const value = Number(args[index + 1]);
   return Number.isFinite(value) ? value : fallback;
 }
 
-function stringOption(name, fallback) {
+function stringOption(args, name, fallback) {
   const index = args.indexOf(name);
   return index === -1 || !args[index + 1] ? fallback : args[index + 1];
 }
@@ -161,7 +156,7 @@ function cityFromAddress(address, fallbackCity, region) {
   return fallbackCity || "";
 }
 
-function hasPublicGpShape(practice) {
+export function hasPublicGpShape(practice) {
   const text = [
     practice.name,
     practice.address,
@@ -170,13 +165,33 @@ function hasPublicGpShape(practice) {
   ].join(" ").toLowerCase();
 
   if (/(urgent care|accident|after hours|emergency|a\s*&\s*e|white cross|shorecare)/i.test(text)) return false;
-  if (/(school|college|student health|university)/i.test(text)) return false;
+  if (/(school|college|student health|campus health|university|polytechnic|institute of technology|wintec|unitec)/i.test(text) || /\.ac\.nz(?:\/|$)/i.test(String(practice.url || practice.website || ""))) return false;
   if (/(dental|dentist|pharmacy|radiology|physio|physiotherapy|skin clinic|cosmetic)/i.test(text)) return false;
 
   const pho = normaliseWhitespace(practice.pho);
   if (pho && pho.toLowerCase() !== "null") return true;
 
   return /(medical|health|doctor|doctors|family|clinic|practice|gp|hauora|whanau|whānau|community)/i.test(text);
+}
+
+function urlDomainForDedupe(value) {
+  try {
+    return new URL(value).hostname.replace(/^www\./, "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+export function practiceDedupeKey(practice) {
+  const nameKey = slugify(practice.name || "");
+  const streetMatch = String(practice.address || "")
+    .match(/\b\d+[a-z]?\s+[a-z][a-z'\- ]{0,40}\s+(?:road|rd|street|st|avenue|ave|drive|dr|lane|ln|place|pl|terrace|tce|way|crescent|cres)\b/i);
+  const streetKey = streetMatch
+    ? slugify(streetMatch[0].replace(/\brd\b/gi, "road").replace(/\bst\b/gi, "street").replace(/\bave\b/gi, "avenue").replace(/\bdr\b/gi, "drive").replace(/\bln\b/gi, "lane").replace(/\bpl\b/gi, "place").replace(/\btce\b/gi, "terrace").replace(/\bcres\b/gi, "crescent"))
+    : slugify(practice.address || "");
+  const phoneDigits = String(practice.phone || "").replace(/\D/g, "");
+  const contactKey = phoneDigits || urlDomainForDedupe(practice.url || practice.website || "");
+  return `${nameKey}|${streetKey}|${contactKey}`;
 }
 
 function culturalTags(practice) {
@@ -313,19 +328,19 @@ async function fetchPracticesForSeed(seed, attempt = 1) {
   const url = new URL(DOCTORPRICER_API);
   url.searchParams.set("lat", seed.lat);
   url.searchParams.set("lng", seed.lng);
-  url.searchParams.set("age", age);
-  url.searchParams.set("csc", csc);
+  url.searchParams.set("age", cliOptions.age);
+  url.searchParams.set("csc", cliOptions.csc);
 
   const response = await fetch(url, {
     headers: {
       "accept": "application/json",
-      "user-agent": "CareFinderAotearoa/1.0 GP refresh (https://github.com/johnfinnertynz/healthcare-finder-nz)"
+      "user-agent": "CareFinderAotearoa/1.0 GP refresh (https://github.com/johnfinnerty-nz/healthcare-finder-nz)"
     }
   });
 
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok || !contentType.includes("application/json")) {
-    const waitMs = response.status === 429 ? Math.max(rateLimitMs * 6, 60000) : rateLimitMs * 2;
+    const waitMs = response.status === 429 ? Math.max(cliOptions.rateLimitMs * 6, 60000) : cliOptions.rateLimitMs * 2;
     if (attempt < 3) {
       console.warn(`DoctorPricer ${seed.region} returned ${response.status}; waiting ${Math.round(waitMs / 1000)}s before retry ${attempt + 1}.`);
       await sleep(waitMs);
@@ -338,77 +353,116 @@ async function fetchPracticesForSeed(seed, attempt = 1) {
   return response.json();
 }
 
-const existing = fs.existsSync(providersPath) ? JSON.parse(fs.readFileSync(providersPath, "utf8")) : [];
-const providersById = new Map(existing.map((provider) => [provider.id, provider]));
-const fetchedAt = new Date().toISOString().slice(0, 7);
-const seenDoctorPricerIds = new Set();
-const changedIds = new Set();
-const importedKeys = new Set();
-const importedById = new Map();
-let rawCount = 0;
-let filteredOut = 0;
-let added = 0;
-let updated = 0;
+export async function runCli(argv = process.argv.slice(2)) {
+  const dryRun = argv.includes("--dry-run");
+  const noGeocode = argv.includes("--no-geocode");
+  const replaceSource = argv.includes("--replace-source");
+  const positional = argv.filter((arg) => !arg.startsWith("--"));
+  const providersPath = positional[0] || "providers.json";
+  const rateLimitMs = numberOption(argv, "--rate-limit-ms", DEFAULT_RATE_LIMIT_MS);
+  const age = numberOption(argv, "--age", DEFAULT_AGE);
+  const csc = stringOption(argv, "--csc", String(DEFAULT_CSC));
+  const onlyRegion = stringOption(argv, "--region", "");
+  const seedList = onlyRegion
+    ? regionSeeds.filter((seed) => seed.region.toLowerCase() === onlyRegion.toLowerCase())
+    : regionSeeds;
 
-for (const [index, seed] of seedList.entries()) {
-  const practices = await fetchPracticesForSeed(seed);
-  rawCount += practices.length;
-  console.log(`DoctorPricer ${seed.region}: ${practices.length} records`);
-
-  for (const practice of practices) {
-    if (!practice?.name || !hasPublicGpShape(practice)) {
-      filteredOut += 1;
-      continue;
-    }
-
-    const key = slugify(`${practice.name}-${practice.address || practice.id || ""}`);
-    if (importedKeys.has(key)) continue;
-
-    const record = mapPractice(practice, seed, fetchedAt);
-    if (importedById.has(record.id)) continue;
-    importedKeys.add(key);
-    importedById.set(record.id, record);
-    seenDoctorPricerIds.add(record.id);
+  if (!seedList.length) {
+    console.error(`No DoctorPricer seed matched region "${onlyRegion}".`);
+    process.exitCode = 1;
+    return;
   }
 
-  if (index < seedList.length - 1) await sleep(rateLimitMs);
-}
+  cliOptions = { args: argv, dryRun, noGeocode, replaceSource, providersPath, rateLimitMs, age, csc, onlyRegion, seedList };
 
-for (const record of importedById.values()) {
-  if (providersById.has(record.id)) updated += 1;
-  else added += 1;
-
-  providersById.set(record.id, mergeProvider(providersById.get(record.id), record));
-  changedIds.add(record.id);
-}
-
-if (replaceSource && seedList.length === regionSeeds.length) {
-  for (const [id, provider] of providersById.entries()) {
-    if (provider.importSource === IMPORT_SOURCE && !seenDoctorPricerIds.has(id)) {
-      providersById.delete(id);
+  const existing = fs.existsSync(providersPath) ? JSON.parse(fs.readFileSync(providersPath, "utf8")) : [];
+  const providersById = new Map(existing.map((provider) => [provider.id, provider]));
+  const existingIdByDedupeKey = new Map();
+  for (const provider of existing) {
+    if (provider.type !== "gp") continue;
+    const dedupeKey = practiceDedupeKey(provider);
+    if (dedupeKey && !existingIdByDedupeKey.has(dedupeKey)) {
+      existingIdByDedupeKey.set(dedupeKey, provider.id);
     }
+  }
+  const fetchedAt = new Date().toISOString().slice(0, 7);
+  const seenDoctorPricerIds = new Set();
+  const changedIds = new Set();
+  const importedKeys = new Set();
+  const importedById = new Map();
+  let rawCount = 0;
+  let filteredOut = 0;
+  let added = 0;
+  let updated = 0;
+
+  for (const [index, seed] of seedList.entries()) {
+    const practices = await fetchPracticesForSeed(seed);
+    rawCount += practices.length;
+    console.log(`DoctorPricer ${seed.region}: ${practices.length} records`);
+
+    for (const practice of practices) {
+      if (!practice?.name || !hasPublicGpShape(practice)) {
+        filteredOut += 1;
+        continue;
+      }
+
+      const key = practiceDedupeKey(practice);
+      if (importedKeys.has(key)) continue;
+
+      const record = mapPractice(practice, seed, fetchedAt);
+      const matchedExistingId = existingIdByDedupeKey.get(key);
+      if (matchedExistingId && !providersById.has(record.id)) {
+        record.id = matchedExistingId;
+      }
+      if (importedById.has(record.id)) continue;
+      importedKeys.add(key);
+      importedById.set(record.id, record);
+      seenDoctorPricerIds.add(record.id);
+    }
+
+    if (index < seedList.length - 1) await sleep(rateLimitMs);
+  }
+
+  for (const record of importedById.values()) {
+    if (providersById.has(record.id)) updated += 1;
+    else added += 1;
+
+    providersById.set(record.id, mergeProvider(providersById.get(record.id), record));
+    changedIds.add(record.id);
+  }
+
+  if (replaceSource && seedList.length === regionSeeds.length) {
+    for (const [id, provider] of providersById.entries()) {
+      if (provider.importSource === IMPORT_SOURCE && !seenDoctorPricerIds.has(id)) {
+        providersById.delete(id);
+      }
+    }
+  }
+
+  const output = [...providersById.values()].sort((a, b) =>
+    a.region.localeCompare(b.region) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name)
+  );
+
+  const geocodeSummary = noGeocode
+    ? null
+    : await geocodeProviderRecords(output, {
+        providerIds: changedIds,
+        failSoft: true
+      });
+
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(path.resolve(providersPath)), { recursive: true });
+    fs.writeFileSync(providersPath, `${JSON.stringify(output, null, 2)}\n`);
+  }
+
+  console.log(`DoctorPricer GP import complete. Raw records ${rawCount}; filtered out ${filteredOut}; unique public GP clinics ${importedById.size}.`);
+  console.log(`Added ${added}; updated ${updated};${dryRun ? " dry run, not written;" : ""} output ${path.resolve(providersPath)}.`);
+  if (geocodeSummary) {
+    for (const line of geocodeSummary.logs) console.log(line);
+    console.log(`Geocoding for this import: checked ${geocodeSummary.checked}; updated ${geocodeSummary.updated}; no match ${geocodeSummary.noMatch}; failed ${geocodeSummary.failed}; skipped ${geocodeSummary.skipped}.`);
   }
 }
 
-const output = [...providersById.values()].sort((a, b) =>
-  a.region.localeCompare(b.region) || a.type.localeCompare(b.type) || a.name.localeCompare(b.name)
-);
-
-const geocodeSummary = noGeocode
-  ? null
-  : await geocodeProviderRecords(output, {
-      providerIds: changedIds,
-      failSoft: true
-    });
-
-if (!dryRun) {
-  fs.mkdirSync(path.dirname(path.resolve(providersPath)), { recursive: true });
-  fs.writeFileSync(providersPath, `${JSON.stringify(output, null, 2)}\n`);
-}
-
-console.log(`DoctorPricer GP import complete. Raw records ${rawCount}; filtered out ${filteredOut}; unique public GP clinics ${importedById.size}.`);
-console.log(`Added ${added}; updated ${updated};${dryRun ? " dry run, not written;" : ""} output ${path.resolve(providersPath)}.`);
-if (geocodeSummary) {
-  for (const line of geocodeSummary.logs) console.log(line);
-  console.log(`Geocoding for this import: checked ${geocodeSummary.checked}; updated ${geocodeSummary.updated}; no match ${geocodeSummary.noMatch}; failed ${geocodeSummary.failed}; skipped ${geocodeSummary.skipped}.`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await runCli();
 }
