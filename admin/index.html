@@ -6,11 +6,13 @@
     <meta name="robots" content="noindex, nofollow">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; form-action 'none'; frame-src 'none'; base-uri 'none'; object-src 'none'">
     <title>Provider Validation Control Room</title>
-    <link rel="stylesheet" href="validation-control-room.css">
+    <link rel="stylesheet" href="validation-control-room.css?v=20261219-ui">
   </head>
   <body>
+    <a class="skip-link" href="#controlRoomMain">Skip to validation workspace</a>
+
     <header class="topbar">
-      <div>
+      <div class="topbar-brand">
         <p class="eyebrow">Care Finder Aotearoa</p>
         <h1>Provider Validation Control Room</h1>
       </div>
@@ -21,7 +23,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="controlRoomMain">
       <section id="runBanner" class="run-banner" aria-live="polite">
         <strong>Loading validation status</strong>
         <span>The public provider database is not writable from this console.</span>
@@ -47,29 +49,32 @@
             </div>
             <span id="providerCount" class="count"></span>
           </div>
-          <div class="filters">
-            <label>
+          <search class="filters" aria-label="Filter provider validation records">
+            <label for="providerSearch">
               Search
-              <input id="providerSearch" type="search" autocomplete="off" placeholder="Name, practice, city">
+              <input id="providerSearch" type="search" autocomplete="off" enterkeyhint="search" placeholder="Name, practice, city">
             </label>
-            <label>
+            <label for="stateFilter">
               Validation state
               <select id="stateFilter"><option value="">All states</option></select>
             </label>
-            <label>
+            <label for="typeFilter">
               Provider type
               <select id="typeFilter"><option value="">All types</option></select>
             </label>
-            <label>
+            <label for="regionFilter">
               Region
               <select id="regionFilter"><option value="">All regions</option></select>
             </label>
-            <label>
+            <label for="fetchFilter">
               Fetch outcome
               <select id="fetchFilter"><option value="">All outcomes</option></select>
             </label>
-          </div>
-          <ol id="providerList" class="provider-list" aria-label="Provider validation records"></ol>
+            <div class="filter-actions">
+              <button id="clearFilters" class="clear-filters" type="button" hidden>Reset filters</button>
+            </div>
+          </search>
+          <ol id="providerList" class="provider-list" role="list" aria-label="Provider validation records"></ol>
           <div class="list-controls">
             <span id="providerShowing" class="muted" aria-live="polite"></span>
             <button id="loadMoreProviders" type="button">Show 100 more</button>
@@ -85,16 +90,25 @@
       </section>
 
       <section class="operations" aria-label="Validation operations">
-        <div>
+        <div class="operations-wide">
           <div class="section-heading compact">
             <div>
               <p class="eyebrow">Coverage</p>
-              <h2>Regional gaps</h2>
+              <h2 id="regionalGapsTitle">Regional gaps</h2>
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Region</th><th>Local direct</th><th>Types</th><th>Fallbacks</th><th>Status</th></tr></thead>
+          <div class="table-wrap" tabindex="0" role="region" aria-labelledby="regionalGapsTitle">
+            <table class="coverage-table">
+              <caption class="visually-hidden">Regional direct provider and fallback coverage</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Region</th>
+                  <th scope="col">Local direct</th>
+                  <th scope="col">Types</th>
+                  <th scope="col">Fallbacks</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
               <tbody id="regionalCoverage"></tbody>
             </table>
           </div>
@@ -142,6 +156,6 @@
       </section>
     </main>
 
-    <script src="validation-control-room.js" defer></script>
+    <script src="validation-control-room.js?v=20261219-ui" defer></script>
   </body>
 </html>

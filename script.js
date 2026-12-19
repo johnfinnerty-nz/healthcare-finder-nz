@@ -583,6 +583,7 @@ function advertisedSpecialtyEvidenceText(provider) {
     .map((item) => {
       if (typeof item === "string") return item;
       return [
+        item?.specialty,
         item?.value,
         item?.excerpt,
         item?.field,
@@ -1104,6 +1105,7 @@ function renderProviders() {
   providerList.innerHTML = visibleMatches
     .map((provider) => {
       const isSelected = provider.id === selectedProviderId;
+      const isContactSelected = isSelected && contactProviderId === provider.id;
       const directory = isDirectoryLike(provider);
       const helpline = provider.type === "helpline";
       const specialty = providerSpecialties(provider);
@@ -1150,16 +1152,16 @@ function renderProviders() {
                 : ""
         : unavailable
           ? provider.email
-            ? `<button class="button button--primary select-provider" type="button" data-provider-id="${providerId}">
-                Check availability first
+            ? `<button class="button button--primary select-provider" type="button" data-provider-id="${providerId}" aria-pressed="${isContactSelected ? "true" : "false"}">
+                ${isContactSelected ? "Selected for message" : "Check availability first"}
               </button>`
             : provider.phone
               ? `<a class="button button--primary" href="tel:${normalisePhone(provider.phone)}">Call to check availability</a>`
               : website
                 ? `<a class="button button--primary" href="${escapeHtml(website)}"${externalLinkAttrs(website)}>Check availability</a>`
                 : ""
-        : `<button class="button button--primary select-provider" type="button" data-provider-id="${providerId}">
-              ${gpReferral ? "Plan GP referral" : "Use this contact"}
+        : `<button class="button button--primary select-provider" type="button" data-provider-id="${providerId}" aria-pressed="${isContactSelected ? "true" : "false"}">
+              ${isContactSelected ? "Selected for message" : gpReferral ? "Plan GP referral" : "Use this contact"}
             </button>`;
       const secondaryActions = directory
         ? ""
@@ -2323,7 +2325,7 @@ function render() {
   const exactType = exactPreferenceType();
   if (exactType) {
     const selected = providers.find((provider) => provider.id === selectedProviderId);
-    if (!selected || selected.type !== exactType) {
+    if (!selected || !recommendationMatchesSelectedType(selected, exactType)) {
       selectedProviderId = recommendationCandidates(exactType)[0]?.id
         || recommendationCandidates(exactType, { includeUnavailable: true })[0]?.id
         || "";
@@ -2414,14 +2416,25 @@ form.addEventListener("input", (event) => {
   render();
 });
 
-function chooseProviderForContact(providerId) {
+function chooseProviderForContact(providerId, { source = "list" } = {}) {
   selectedProviderId = providerId;
   const provider = providers.find((item) => item.id === selectedProviderId);
   if (provider) {
     contactProviderId = isDirectoryLike(provider) ? "" : provider.id;
-    providerType.value = provider.type;
-    providerSearch.value = "";
-    providerVisibleCount = providerBatchSize;
+    if (source === "path") {
+      if (!providerMatchesSelectedType(provider, providerType.value)) {
+        providerType.value = recommendationMatchesSelectedType(provider, "psychiatrist") && selectedContactType() === "psychiatrist"
+          ? "psychiatrist"
+          : provider.type;
+      }
+      providerSearch.value = "";
+      providerCost.value = "any";
+      const matches = filteredProviders();
+      const matchIndex = matches.findIndex((item) => item.id === provider.id);
+      providerVisibleCount = matchIndex >= 0
+        ? Math.max(providerBatchSize, Math.ceil((matchIndex + 1) / providerBatchSize) * providerBatchSize)
+        : providerBatchSize;
+    }
   } else {
     contactProviderId = "";
   }
@@ -2433,7 +2446,7 @@ function chooseProviderForContact(providerId) {
 resultList.addEventListener("click", (event) => {
   const usePath = event.target.closest(".use-path");
   if (usePath) {
-    chooseProviderForContact(usePath.dataset.providerId);
+    chooseProviderForContact(usePath.dataset.providerId, { source: "path" });
     return;
   }
 
@@ -2557,7 +2570,7 @@ showMoreProviders.addEventListener("click", () => {
 providerList.addEventListener("click", (event) => {
   const button = event.target.closest(".select-provider");
   if (!button) return;
-  chooseProviderForContact(button.dataset.providerId);
+  chooseProviderForContact(button.dataset.providerId, { source: "list" });
 });
 copyMessage.addEventListener("click", async () => {
   try {
@@ -2570,4 +2583,58 @@ copyMessage.addEventListener("click", async () => {
   }
 });
 render();
+function initIntakeAriaValidation() {
+  const supportsUserInvalid = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("selector(:user-invalid)");
+  const dirtyState = new WeakMap();
+  const controls = [...form.querySelectorAll("input, select, textarea")];
+  const syncField = (el) => {
+    if (!el || !el.matches?.("input, select, textarea") || el.type === "checkbox") return;
+    if (supportsUserInvalid) {
+      el.setAttribute("aria-invalid", el.matches(":user-invalid") ? "true" : "false");
+      return;
+    }
+    const state = dirtyState.get(el);
+    const showInvalid = Boolean(state?.hasBlurred && !el.validity.valid);
+    el.classList.toggle("user-invalid-fallback", showInvalid);
+    el.setAttribute("aria-invalid", showInvalid ? "true" : "false");
+  };
+
+  controls.forEach((el) => {
+    if (el.type !== "checkbox") el.setAttribute("aria-invalid", "false");
+  });
+
+  form.addEventListener("blur", (event) => {
+    const el = event.target;
+    if (!el.matches?.("input, select, textarea") || el.type === "checkbox") return;
+    const state = dirtyState.get(el) || { hasInteracted: false, hasBlurred: false };
+    if (state.hasInteracted) state.hasBlurred = true;
+    dirtyState.set(el, state);
+    syncField(el);
+  }, true);
+
+  form.addEventListener("input", (event) => {
+    const el = event.target;
+    if (!el.matches?.("input, select, textarea") || el.type === "checkbox") return;
+    const state = dirtyState.get(el) || { hasInteracted: false, hasBlurred: false };
+    state.hasInteracted = true;
+    dirtyState.set(el, state);
+    if (el.getAttribute("aria-invalid") === "true" || state.hasBlurred) syncField(el);
+  });
+
+  form.addEventListener("change", (event) => {
+    const el = event.target;
+    if (!el.matches?.("input, select, textarea") || el.type === "checkbox") return;
+    dirtyState.set(el, { hasInteracted: true, hasBlurred: true });
+    syncField(el);
+  }, true);
+
+  form.addEventListener("invalid", (event) => {
+    const el = event.target;
+    if (!el.matches?.("input, select, textarea") || el.type === "checkbox") return;
+    dirtyState.set(el, { hasInteracted: true, hasBlurred: true });
+    syncField(el);
+  }, true);
+}
+
+initIntakeAriaValidation();
 loadProviders();

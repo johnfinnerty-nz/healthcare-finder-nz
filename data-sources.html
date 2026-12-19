@@ -11,7 +11,7 @@
     <link rel="canonical" href="https://finnerty.me/care-finder/data-sources.html" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
-    <link rel="stylesheet" href="styles.css?v=20260525-icons" />
+    <link rel="stylesheet" href="styles.css?v=20261219-ui" />
   </head>
   <body>
     <a class="skip-link" href="#data-sources">Skip to data sources</a>
@@ -23,6 +23,11 @@
       <span><a href="crisis.html">Crisis guidance</a></span>
     </div>
 
+    <header class="trust-topbar">
+      <a class="site-mark" href="index.html">Care Finder Aotearoa</a>
+      <a class="trust-back" href="index.html#guided-contact">Guided finder</a>
+    </header>
+
     <main id="data-sources" class="trust-main">
       <article>
         <p class="eyebrow">Data sources and corrections</p>
@@ -33,37 +38,40 @@
           availability.
         </p>
 
-        <h2>Where provider information comes from</h2>
-        <table class="trust-table">
-          <thead>
-            <tr>
-              <th>Source type</th>
-              <th>How it is used</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Provider-owned public pages</td>
-              <td>Used for contact details, service focus, costs, and availability notes when published.</td>
-            </tr>
-            <tr>
-              <td>Healthpoint and trusted directories</td>
-              <td>Used for provider-specific pages, service details, GP clinics, and local support routes.</td>
-            </tr>
-            <tr>
-              <td>Health NZ, ACC, WINZ, and public agencies</td>
-              <td>Used for crisis guidance, funding information, public services, and eligibility pathways.</td>
-            </tr>
-            <tr>
-              <td>Professional directories and registers</td>
-              <td>Used as supporting evidence only when public practice contact information is available.</td>
-            </tr>
-            <tr>
-              <td>Third-party public GP listings</td>
-              <td>Used to improve GP practice coverage, with manual review and Healthpoint fallbacks where needed.</td>
-            </tr>
-          </tbody>
-        </table>
+        <h2 id="sourcesTableHeading">Where provider information comes from</h2>
+        <div class="table-region" tabindex="0" role="region" aria-labelledby="sourcesTableHeading">
+          <table class="trust-table trust-table--sources">
+            <caption class="visually-hidden">Provider information source types and usage</caption>
+            <thead>
+              <tr>
+                <th scope="col">Source type</th>
+                <th scope="col">How it is used</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Provider-owned public pages</th>
+                <td>Used for contact details, service focus, costs, and availability notes when published.</td>
+              </tr>
+              <tr>
+                <th scope="row">Healthpoint and trusted directories</th>
+                <td>Used for provider-specific pages, service details, GP clinics, and local support routes.</td>
+              </tr>
+              <tr>
+                <th scope="row">Health NZ, ACC, WINZ, and public agencies</th>
+                <td>Used for crisis guidance, funding information, public services, and eligibility pathways.</td>
+              </tr>
+              <tr>
+                <th scope="row">Professional directories and registers</th>
+                <td>Used as supporting evidence only when public practice contact information is available.</td>
+              </tr>
+              <tr>
+                <th scope="row">Third-party public GP listings</th>
+                <td>Used to improve GP practice coverage, with manual review and Healthpoint fallbacks where needed.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2>What the metadata means</h2>
         <ul>

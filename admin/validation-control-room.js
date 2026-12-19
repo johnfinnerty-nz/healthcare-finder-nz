@@ -15,6 +15,7 @@ const elements = {
   typeFilter: document.querySelector("#typeFilter"),
   regionFilter: document.querySelector("#regionFilter"),
   fetchFilter: document.querySelector("#fetchFilter"),
+  clearFilters: document.querySelector("#clearFilters"),
   providerCount: document.querySelector("#providerCount"),
   providerList: document.querySelector("#providerList"),
   providerShowing: document.querySelector("#providerShowing"),
@@ -86,8 +87,8 @@ function populateSelect(select, values) {
 function renderOverview() {
   const { latestRun, metrics, rollout } = state.data;
   elements.generatedAt.textContent = `Generated ${dateTime(state.data.generatedAt)}`;
-  elements.rolloutStage.textContent = `${rollout.stage.replaceAll("_", " ")} · ${rollout.cleanRunsAtStage}/3 clean`;
-  elements.rolloutStage.className = `status-badge status-${rollout.readyToPublish ? "verified" : "monitoring"}`;
+  elements.rolloutStage.textContent = `${String(rollout?.stage || "shadow").replaceAll("_", " ")} · ${rollout?.cleanRunsAtStage ?? 0}/3 clean`;
+  elements.rolloutStage.className = `status-badge status-${rollout?.readyToPublish ? "verified" : "monitoring"}`;
   elements.runBanner.className = `run-banner ${latestRun.clean ? "run-good" : "run-blocked"}`;
   elements.runBanner.replaceChildren(
     create("strong", "", latestRun.clean ? "Latest validation run passed" : "Publishing remains blocked"),
@@ -121,6 +122,14 @@ function applyFilters() {
       && (!elements.regionFilter.value || provider.region === elements.regionFilter.value)
       && (!elements.fetchFilter.value || provider.fetchOutcome === elements.fetchFilter.value);
   });
+  const hasActiveFilters = Boolean(
+    query
+      || elements.stateFilter.value
+      || elements.typeFilter.value
+      || elements.regionFilter.value
+      || elements.fetchFilter.value
+  );
+  if (elements.clearFilters) elements.clearFilters.hidden = !hasActiveFilters;
   state.visibleProviders = PROVIDER_PAGE_SIZE;
   renderProviderList();
 }
@@ -130,13 +139,14 @@ function providerButton(provider) {
   const button = create("button", `provider-row ${provider.providerId === state.selectedId ? "selected" : ""}`.trim());
   button.type = "button";
   button.dataset.providerId = provider.providerId;
+  button.setAttribute("aria-pressed", provider.providerId === state.selectedId ? "true" : "false");
   const heading = create("span", "provider-row-heading");
   heading.append(create("strong", "", provider.clinicianName || provider.name));
   heading.append(create("span", `status-badge status-${provider.status}`, provider.status));
   button.append(
     heading,
     create("span", "provider-row-subtitle", provider.clinicianName && provider.practiceName ? provider.practiceName : `${provider.type} · ${provider.city || provider.region || "Location not recorded"}`),
-    create("span", "provider-row-meta", `${provider.fetchOutcome.replaceAll("_", " ")} · ${provider.approvedClaims} accepted · ${provider.rejectedClaims} rejected`)
+    create("span", "provider-row-meta", `${String(provider.fetchOutcome || "not_checked").replaceAll("_", " ")} · ${provider.approvedClaims} accepted · ${provider.rejectedClaims} rejected`)
   );
   button.addEventListener("click", () => selectProvider(provider.providerId));
   item.append(button);
@@ -179,7 +189,7 @@ function renderTimeline(provider) {
   for (const event of provider.timeline || []) {
     const item = create("li");
     const top = create("div", "timeline-heading");
-    top.append(create("strong", "", event.event.replaceAll("_", " ")), create("time", "", dateTime(event.at)));
+    top.append(create("strong", "", String(event.event || "recorded").replaceAll("_", " ")), create("time", "", dateTime(event.at)));
     item.append(top, create("p", "", event.detail));
     const link = safeExternalLink(event.sourceUrl, "Open source");
     if (link) item.append(link);
@@ -228,8 +238,10 @@ function selectProvider(providerId) {
 function renderCoverage() {
   const rows = (state.data.regionalCoverage || []).map((region) => {
     const row = document.createElement("tr");
+    const rowHeader = create("th", "", region.region);
+    rowHeader.scope = "row";
     row.append(
-      create("th", "", region.region),
+      rowHeader,
       create("td", "", region.localDirectProviders),
       create("td", "", text(region.localTypes)),
       create("td", "", `${region.directoryFallbacks} directory · ${region.nationalFallbacks} national`),
@@ -309,6 +321,17 @@ for (const input of [elements.providerSearch, elements.stateFilter, elements.typ
   input.addEventListener(input.tagName === "INPUT" ? "input" : "change", applyFilters);
 }
 elements.refreshData.addEventListener("click", loadData);
+if (elements.clearFilters) {
+  elements.clearFilters.addEventListener("click", () => {
+    elements.providerSearch.value = "";
+    elements.stateFilter.value = "";
+    elements.typeFilter.value = "";
+    elements.regionFilter.value = "";
+    elements.fetchFilter.value = "";
+    applyFilters();
+    elements.providerSearch.focus();
+  });
+}
 elements.loadMoreProviders.addEventListener("click", () => {
   state.visibleProviders += PROVIDER_PAGE_SIZE;
   renderProviderList();

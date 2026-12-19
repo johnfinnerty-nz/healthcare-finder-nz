@@ -261,6 +261,33 @@ test("emergency guidance is visible without using filters", () => {
   assert.match(indexHtml, /href="crisis\.html"/i);
 });
 
+test("address combobox and dynamic status regions follow accessible HTML structure", () => {
+  assert.match(indexHtml, /<div class="address-field">\s*<label for="address">/);
+  assert.doesNotMatch(indexHtml, /<label[^>]*class="address-field"[\s\S]*?id="addressSuggestions"/);
+  assert.match(indexHtml, /aria-describedby="addressStatus"/);
+  assert.match(indexHtml, /id="addressStatus"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(indexHtml, /id="providerCount"[^>]*role="status"[^>]*aria-live="polite"/);
+});
+
+test("public UI follows modern layout, search, and responsive table structure", () => {
+  const styles = fs.readFileSync("styles.css", "utf8");
+  const dataSourcesHtml = fs.readFileSync("data-sources.html", "utf8");
+  const script = fs.readFileSync("script.js", "utf8");
+
+  assert.match(indexHtml, /<search class="provider-toolbar"/);
+  assert.doesNotMatch(indexHtml, /class="aotearoa-shape|class="help-tip"/);
+  assert.match(dataSourcesHtml, /<div class="table-region"[^>]*role="region"[^>]*aria-labelledby="sourcesTableHeading"/);
+  assert.match(dataSourcesHtml, /<th scope="col">Source type<\/th>/);
+  assert.match(dataSourcesHtml, /<th scope="row">Provider-owned public pages<\/th>/);
+  assert.match(styles, /@container care-path/);
+  assert.match(styles, /@container provider-dir/);
+  assert.match(styles, /field-sizing:\s*content/);
+  assert.match(styles, /:user-invalid/);
+  assert.doesNotMatch(styles, /\b(?:html|body)\s*\{[^}]*overflow-x:\s*hidden/);
+  assert.match(script, /aria-pressed="/);
+  assert.match(script, /Selected for message/);
+});
+
 test("trust pages render with safety navigation", () => {
   for (const page of trustPages) {
     const html = fs.readFileSync(page, "utf8");

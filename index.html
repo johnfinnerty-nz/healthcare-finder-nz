@@ -18,7 +18,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
     <link rel="apple-touch-icon" href="assets/favicon.png" />
-    <link rel="stylesheet" href="styles.css?v=20260525-icons" />
+    <link rel="stylesheet" href="styles.css?v=20261219-ui" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -62,30 +62,34 @@
     </div>
 
     <header class="hero">
-      <div class="hero__image" aria-hidden="true">
-        <div class="aotearoa-shape aotearoa-shape--north"></div>
-        <div class="aotearoa-shape aotearoa-shape--south"></div>
-        <div class="route route--one"></div>
-        <div class="route route--two"></div>
+      <div class="hero__image" aria-hidden="true"></div>
+      <div class="hero__topbar">
+        <span class="site-mark">Care Finder Aotearoa</span>
+        <nav class="top-nav" aria-label="Primary">
+          <a href="#guided-contact">Guided contact</a>
+          <a href="#funding">Funding</a>
+          <a href="#options">Care options</a>
+          <a href="#barriers">Barriers</a>
+          <a href="crisis.html">Crisis guidance</a>
+        </nav>
       </div>
-      <nav class="top-nav" aria-label="Main navigation">
-        <a href="#guided-contact">Guided contact</a>
-        <a href="#funding">Funding</a>
-        <a href="#options">Care options</a>
-        <a href="#barriers">Barriers</a>
-      </nav>
-      <section class="hero__content">
+      <div class="hero__content">
         <p class="eyebrow">Mental health care in New Zealand</p>
         <h1>Contact someone who can help.</h1>
-        <p>
+        <p class="hero__lead">
           Pick a reachable service, use an easy message template, and make first
           contact without needing the perfect words.
         </p>
+        <ul class="hero__facts" aria-label="How this guide works">
+          <li>Answers stay in your browser</li>
+          <li>New Zealand public and private services</li>
+          <li>Editable first-contact message</li>
+        </ul>
         <div class="hero__actions">
           <a class="button button--primary" href="#guided-contact">Start guided contact</a>
           <a class="button button--quiet" href="https://www.healthnz.govt.nz/health-topics/mental-health/where-to-get-help">Health NZ help page</a>
         </div>
-      </section>
+      </div>
     </header>
 
     <main>
@@ -98,7 +102,7 @@
             mental health crisis team. If you can stay safe but need someone now, call
             or text 1737.
           </p>
-          <p>This tool helps with navigation and first contact. It does not diagnose and is not a replacement for professional care.</p>
+          <p class="safety-band__note">This tool helps with navigation and first contact. It does not diagnose and is not a replacement for professional care.</p>
         </div>
         <a class="button button--light" href="tel:1737">Call 1737</a>
       </section>
@@ -123,16 +127,15 @@
               <p id="formProgressText">0 of 5 guide questions complete</p>
             </div>
             <p class="form-note">Your answers stay in this browser. Choose the closest option; it does not need to be perfect.</p>
-            <label>
-              <span class="label-with-help">
-                Age
-                <span class="help-tip" tabindex="0" aria-label="We ask for age to check whether youth or senior services may fit.">?</span>
-              </span>
-              <input id="age" type="number" min="1" max="120" placeholder="Enter age" required />
-            </label>
 
-            <label class="address-field">
-              Street address or suburb
+            <div class="field-group">
+              <label for="age">Age</label>
+              <span id="ageHelp" class="field-hint">Used to check whether youth or senior services fit.</span>
+              <input id="age" type="number" inputmode="numeric" min="1" max="120" placeholder="e.g. 29" aria-describedby="ageHelp" required />
+            </div>
+
+            <div class="address-field">
+              <label for="address">Street address or suburb</label>
               <input
                 id="address"
                 type="text"
@@ -142,17 +145,18 @@
                 aria-autocomplete="list"
                 aria-haspopup="listbox"
                 aria-controls="addressSuggestions"
+                aria-describedby="addressStatus"
                 aria-expanded="false"
                 required
               />
-              <div id="addressSuggestions" class="address-suggestions" role="listbox" hidden></div>
-            </label>
+              <div id="addressSuggestions" class="address-suggestions" role="listbox" aria-label="New Zealand address suggestions" hidden></div>
+            </div>
             <div class="address-helper">
-              <span id="addressStatus">Start typing a New Zealand address or suburb.</span>
+              <span id="addressStatus" role="status" aria-live="polite">Start typing a New Zealand address or suburb.</span>
             </div>
 
-            <label>
-              Gender
+            <div class="field-group">
+              <label for="identity">Gender</label>
               <select id="identity" required>
                 <option value="" selected>Choose gender</option>
                 <option value="male">Male</option>
@@ -161,40 +165,40 @@
                 <option value="another-gender">Another gender</option>
                 <option value="unspecified">Prefer not to say</option>
               </select>
-            </label>
+            </div>
 
             <fieldset>
               <legend>What is happening? <span class="legend-note">Choose at least one</span></legend>
-              <label><input type="checkbox" name="need" value="depression" /> Depression or low mood</label>
-              <label><input type="checkbox" name="need" value="anxiety" /> Anxiety, panic, or overwhelm</label>
-              <label><input type="checkbox" name="need" value="trauma" /> Trauma or sexual harm</label>
-              <label><input type="checkbox" name="need" value="addiction" /> Alcohol, drug, or gambling harm</label>
-              <label><input type="checkbox" name="need" value="work" /> Work, study, money, or housing stress</label>
+              <label class="choice-row"><input type="checkbox" name="need" value="depression" /> <span>Depression or low mood</span></label>
+              <label class="choice-row"><input type="checkbox" name="need" value="anxiety" /> <span>Anxiety, panic, or overwhelm</span></label>
+              <label class="choice-row"><input type="checkbox" name="need" value="trauma" /> <span>Trauma or sexual harm</span></label>
+              <label class="choice-row"><input type="checkbox" name="need" value="addiction" /> <span>Alcohol, drug, or gambling harm</span></label>
+              <label class="choice-row"><input type="checkbox" name="need" value="work" /> <span>Work, study, money, or housing stress</span></label>
             </fieldset>
 
             <fieldset>
               <legend>Support preferences</legend>
-              <label><input type="checkbox" name="preference" value="maori" /> Maori provider or kaupapa Maori support</label>
-              <label><input type="checkbox" name="preference" value="pasifika" /> Pasifika provider or service</label>
-              <label><input type="checkbox" name="preference" value="asian" /> Asian provider or service</label>
-              <label><input type="checkbox" name="preference" value="rainbow" /> Rainbow / LGBTQIA+ affirming support</label>
-              <label><input type="checkbox" name="preference" value="trauma-informed" /> Trauma-informed support</label>
-              <label><input type="checkbox" name="preference" value="telehealth" /> Telehealth / phone or video appointments</label>
-              <label><input type="checkbox" name="preference" value="female-provider" /> Prefer a female provider</label>
-              <label><input type="checkbox" name="preference" value="male-provider" /> Prefer a male provider</label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="maori" /> <span>Maori provider or kaupapa Maori support</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="pasifika" /> <span>Pasifika provider or service</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="asian" /> <span>Asian provider or service</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="rainbow" /> <span>Rainbow / LGBTQIA+ affirming support</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="trauma-informed" /> <span>Trauma-informed support</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="telehealth" /> <span>Telehealth / phone or video appointments</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="female-provider" /> <span>Prefer a female provider</span></label>
+              <label class="choice-row"><input type="checkbox" name="preference" value="male-provider" /> <span>Prefer a male provider</span></label>
             </fieldset>
 
             <fieldset>
               <legend>What makes care hard?</legend>
-              <label><input type="checkbox" name="barrier" value="cost" /> Cost</label>
-              <label><input type="checkbox" name="barrier" value="wait" /> Long waits</label>
-              <label><input type="checkbox" name="barrier" value="transport" /> Transport</label>
-              <label><input type="checkbox" name="barrier" value="privacy" /> Privacy or shame</label>
-              <label><input type="checkbox" name="barrier" value="culture" /> Need culturally safe support</label>
+              <label class="choice-row"><input type="checkbox" name="barrier" value="cost" /> <span>Cost</span></label>
+              <label class="choice-row"><input type="checkbox" name="barrier" value="wait" /> <span>Long waits</span></label>
+              <label class="choice-row"><input type="checkbox" name="barrier" value="transport" /> <span>Transport</span></label>
+              <label class="choice-row"><input type="checkbox" name="barrier" value="privacy" /> <span>Privacy or shame</span></label>
+              <label class="choice-row"><input type="checkbox" name="barrier" value="culture" /> <span>Need culturally safe support</span></label>
             </fieldset>
 
-            <label>
-              Who I want to talk to
+            <div class="field-group">
+              <label for="contactPreference">Who I want to talk to</label>
               <select id="contactPreference" required>
                 <option value="" selected>Choose who to talk to</option>
                 <option value="unsure">I don't know</option>
@@ -203,7 +207,7 @@
                 <option value="psychologist">A psychologist</option>
                 <option value="psychiatrist">A psychiatrist</option>
               </select>
-            </label>
+            </div>
           </form>
 
           <section class="results" aria-live="polite" aria-label="Suggested care path">
@@ -215,13 +219,13 @@
 
         <section class="provider-finder" aria-label="Local provider database">
           <div class="flow-step">3. Choose a first contact</div>
-          <div class="provider-toolbar">
-            <label>
-              Search providers
-              <input id="providerSearch" type="search" placeholder="Search by name, city, concern, or contact type" />
-            </label>
-            <label>
-              Contact type
+          <search class="provider-toolbar" aria-label="Filter local providers">
+            <div class="field-group">
+              <label for="providerSearch">Search providers</label>
+              <input id="providerSearch" type="search" enterkeyhint="search" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Name, city, concern, or contact type" />
+            </div>
+            <div class="field-group">
+              <label for="providerType">Contact type</label>
               <select id="providerType">
                 <option value="all" selected>All contact types</option>
                 <option value="gp">GP / medical practice</option>
@@ -235,18 +239,20 @@
                 <option value="directory">Directory / navigator</option>
                 <option value="public-service">Public mental health</option>
               </select>
-            </label>
-            <label>
-              Cost barrier
+            </div>
+            <div class="field-group">
+              <label for="providerCost">Cost barrier</label>
               <select id="providerCost">
                 <option value="any" selected>Any cost</option>
                 <option value="free">Free or funded first</option>
                 <option value="winz">Can discuss WINZ / funding</option>
               </select>
-            </label>
+            </div>
+          </search>
+          <div class="provider-summary">
+            <div class="provider-count" id="providerCount" role="status" aria-live="polite">Loading local provider database...</div>
+            <p class="database-meta" id="providerUpdatedDate">Provider database last updated date loading...</p>
           </div>
-          <div class="provider-count" id="providerCount">Loading local provider database...</div>
-          <p class="database-meta" id="providerUpdatedDate">Provider database last updated date loading...</p>
           <div class="provider-list" id="providerList"></div>
           <button class="button button--quiet provider-more" type="button" id="showMoreProviders">Show more</button>
         </section>
@@ -266,24 +272,26 @@
                 <li>You are allowed to change provider if it does not feel right.</li>
               </ul>
             </div>
-            <label>
-              How much do you want to say?
+            <div class="field-group">
+              <label for="contactComfort">How much do you want to say?</label>
               <select id="contactComfort">
                 <option value="minimal" selected>Minimal: just ask for help</option>
                 <option value="practical">Practical: include barriers and next steps</option>
                 <option value="open">Open: share a little more context</option>
               </select>
-            </label>
-            <label>
-              Your name, nickname, or initials
-              <input id="contactName" type="text" placeholder="Optional" />
-            </label>
-            <label>
-              Phone or email for replies
-              <input id="contactReply" type="text" placeholder="Optional" />
-            </label>
-            <label>
-              What you want to ask for
+            </div>
+            <div class="field-row-two">
+              <div class="field-group">
+                <label for="contactName">Your name, nickname, or initials</label>
+                <input id="contactName" type="text" autocomplete="name" placeholder="Optional" />
+              </div>
+              <div class="field-group">
+                <label for="contactReply">Phone or email for replies</label>
+                <input id="contactReply" type="text" placeholder="Optional" />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="contactAsk">What you want to ask for</label>
               <select id="contactAsk">
                 <option value="appointment" selected>An appointment</option>
                 <option value="callback">A callback</option>
@@ -291,11 +299,11 @@
                 <option value="fit">Whether they are the right fit</option>
                 <option value="judgement">A non-judgemental first step</option>
               </select>
-            </label>
-            <label>
-              Message to send
+            </div>
+            <div class="field-group">
+              <label for="contactMessage">Message to send</label>
               <textarea id="contactMessage" rows="9"></textarea>
-            </label>
+            </div>
             <div class="contact-actions">
               <button class="button button--primary" type="button" id="copyMessage">Copy message</button>
               <a class="button button--quiet" id="emailMessage" href="#">Open email</a>
@@ -342,7 +350,7 @@
           <h2>Funding routes to ask about</h2>
         </div>
         <div class="grid">
-          <article class="card">
+          <article class="card card--accent">
             <h3>WINZ Disability Allowance for counselling</h3>
             <p>
               Work and Income may help with counselling fees and transport through
@@ -352,7 +360,7 @@
             </p>
             <a href="https://www.workandincome.govt.nz/eligibility/health-and-disability/counselling.html">WINZ counselling information</a>
           </article>
-          <article class="card">
+          <article class="card card--accent">
             <h3>Free primary mental wellbeing support</h3>
             <p>
               Access and Choice services are free, practical supports often reached
@@ -361,7 +369,7 @@
             </p>
             <a href="https://www.wellbeingsupport.health.nz/about-access-and-choice">About Access and Choice</a>
           </article>
-          <article class="card">
+          <article class="card card--accent">
             <h3>ACC Sensitive Claims</h3>
             <p>
               If distress is linked to sexual abuse or assault, ACC says Sensitive Claims
@@ -446,14 +454,14 @@
           <p class="eyebrow">Barriers to care</p>
           <h2>Common blockers and workarounds</h2>
         </div>
-        <div class="barrier-grid">
-          <div><strong>Cost</strong><span>Ask GP reception about free HIP appointments. Ask counsellors whether they complete WINZ forms.</span></div>
-          <div><strong>Transport</strong><span>WINZ Disability Allowance can include transport to counselling when eligible.</span></div>
-          <div><strong>Privacy</strong><span>1737 can be text-only. You can ask services what appears on bills, records, and appointment reminders.</span></div>
-          <div><strong>Waitlists</strong><span>Use 1737 while waiting, ask for cancellation lists, and try GP-based same-day wellbeing support.</span></div>
-          <div><strong>Culture</strong><span>Ask for Maori, Pasifika, Rainbow, male, female, or trauma-informed support. It is okay to change provider.</span></div>
-          <div><strong>Hard to explain</strong><span>Bring one sentence: "I am not coping like usual and I need help making a plan."</span></div>
-        </div>
+        <dl class="barrier-grid">
+          <div><dt>Cost</dt><dd>Ask GP reception about free HIP appointments. Ask counsellors whether they complete WINZ forms.</dd></div>
+          <div><dt>Transport</dt><dd>WINZ Disability Allowance can include transport to counselling when eligible.</dd></div>
+          <div><dt>Privacy</dt><dd>1737 can be text-only. You can ask services what appears on bills, records, and appointment reminders.</dd></div>
+          <div><dt>Waitlists</dt><dd>Use 1737 while waiting, ask for cancellation lists, and try GP-based same-day wellbeing support.</dd></div>
+          <div><dt>Culture</dt><dd>Ask for Maori, Pasifika, Rainbow, male, female, or trauma-informed support. It is okay to change provider.</dd></div>
+          <div><dt>Hard to explain</dt><dd>Bring one sentence: "I am not coping like usual and I need help making a plan."</dd></div>
+        </dl>
       </section>
 
       <section class="sources">

@@ -2072,6 +2072,12 @@ test("validation control room does not expose legacy manual decision queues", ()
   assert.doesNotMatch(js, /provider-review-decisions|correctedFields|decision export/i);
   assert.match(html, /The public provider database is not writable from this console/);
   assert.match(html, /Provider evidence, source history, conflicts, and automated decisions/);
+  assert.match(html, /<search class="filters"/);
+  assert.match(html, /id="clearFilters"/);
+  assert.match(html, /role="region"[^>]*aria-labelledby="regionalGapsTitle"/);
+  assert.match(html, /<th scope="col">Region<\/th>/);
+  assert.match(js, /rowHeader\.scope = "row"/);
+  assert.match(js, /aria-pressed/);
 });
 
 test("broad tag findings only attach to matching fit and specialty text", () => {
