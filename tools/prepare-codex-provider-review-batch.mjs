@@ -10,6 +10,7 @@ const TYPE_SCORE = {
   psychologist: 80,
   counsellor: 70,
   "mens-centre": 65,
+  "womens-centre": 65,
   youth: 60,
   addiction: 55,
   "public-service": 50,

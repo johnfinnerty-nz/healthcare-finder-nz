@@ -52,6 +52,8 @@ const typePatterns = [
   ["gp", /\b(general practice|general practitioner|family doctor|medical centre|gp clinic)\b/i],
   ["addiction", /\b(addiction service|alcohol and other drug|aod service|gambling harm)\b/i],
   ["youth", /\b(youth service|rangatahi service|young people)\b/i],
+  ["womens-centre", /\b(women'?s centre|women'?s center|women'?s health collective)\b/i],
+  ["mens-centre", /\b(men'?s centre|men'?s center)\b/i],
   ["public-service", /\b(community mental health|public mental health|health new zealand|te whatu ora)\b/i]
 ];
 const clinicianBoundFields = new Set([

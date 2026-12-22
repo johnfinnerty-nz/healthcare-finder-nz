@@ -41,7 +41,7 @@ function providerPriority(provider = {}) {
   let score = 0;
   if (provider.type === "psychiatrist") score += 100;
   else if (provider.type === "psychologist") score += 90;
-  else if (["counsellor", "mens-centre", "addiction", "youth", "public-service"].includes(provider.type)) score += 70;
+  else if (["counsellor", "mens-centre", "womens-centre", "addiction", "youth", "public-service"].includes(provider.type)) score += 70;
   else if (provider.type === "gp") score += 20;
   if (provider.needsManualVerification) score += 20;
   if (provider.availabilityStatus && provider.availabilityStatus !== "not_published") score += 15;

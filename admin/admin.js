@@ -68,7 +68,8 @@ const TYPE_OPTIONS = [
   "addiction",
   "directory",
   "helpline",
-  "mens-centre"
+  "mens-centre",
+  "womens-centre"
 ];
 
 const AVAILABILITY_OPTIONS = [

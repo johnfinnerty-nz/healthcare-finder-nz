@@ -30,6 +30,8 @@ const typePatterns = [
   ["gp", /\b(general practice|medical centre|family doctor|gp clinic|gp\b|doctor)\b/i],
   ["addiction", /\b(addiction|alcohol and drug|aod|gambling harm)\b/i],
   ["youth", /\b(youth|rangatahi|young people|adolescent)\b/i],
+  ["womens-centre", /\b(women'?s centre|women'?s center|women'?s health collective)\b/i],
+  ["mens-centre", /\b(men'?s centre|men'?s center)\b/i],
   ["public-service", /\b(community mental health|health nz|crisis team|public mental health)\b/i]
 ];
 

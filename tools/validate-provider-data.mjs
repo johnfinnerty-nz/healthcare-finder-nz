@@ -53,6 +53,7 @@ const allowedTypes = new Set([
   "psychiatrist",
   "helpline",
   "mens-centre",
+  "womens-centre",
   "youth",
   "addiction",
   "directory",

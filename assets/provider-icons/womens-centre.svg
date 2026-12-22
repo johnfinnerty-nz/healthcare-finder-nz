@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Women's centre">
+  <circle cx="256" cy="256" r="142" fill="#fdf0f5"/>
+  <g fill="none" stroke="#6b1d45" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M146 315V208l110-72 110 72v107"/>
+    <path d="M128 315h42M342 315h42"/>
+    <path d="M226 208c0-17 13-30 30-30s30 13 30 30"/>
+    <path d="M198 279a23 23 0 1 0 0-46 23 23 0 0 0 0 46zM256 279a23 23 0 1 0 0-46 23 23 0 0 0 0 46zM314 279a23 23 0 1 0 0-46 23 23 0 0 0 0 46z"/>
+    <path d="M166 363l10-46c3-14 12-23 22-23s19 9 22 23l10 46M224 363l10-46c3-14 12-23 22-23s19 9 22 23l10 46M282 363l10-46c3-14 12-23 22-23s19 9 22 23l10 46"/>
+  </g>
+</svg>

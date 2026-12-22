@@ -72,7 +72,7 @@ const SUPPORT_TAGS = new Set(["maori", "pasifika", "asian", "rainbow"]);
 const TELEHEALTH_TAGS = new Set(["telehealth", "online"]);
 const BROAD_TAGS = new Set(["depression", "anxiety", "trauma", "addiction", "work", "stress", "relationships", "grief"]);
 const AVAILABILITY_STATUSES = new Set(["accepting", "waitlist", "not_accepting", "referrals_paused", "unknown", "not_published"]);
-const PROVIDER_TYPES = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "helpline", "mens-centre", "youth", "addiction", "directory", "public-service"]);
+const PROVIDER_TYPES = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "helpline", "mens-centre", "womens-centre", "youth", "addiction", "directory", "public-service"]);
 const PROVIDER_REGIONS = new Set([
   "Northland",
   "Auckland",

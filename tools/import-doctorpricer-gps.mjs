@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { geocodeProviderRecords } from "./lib/provider-geocoder.mjs";
+import { geocodeProviderRecords, isNewZealandCoordinate } from "./lib/provider-geocoder.mjs";
 import { withAvailabilityDefaults } from "./lib/provider-availability.mjs";
 import { confidenceByField, evidenceItem, sourceEvidenceShape } from "./lib/provider-evidence-scorer.mjs";
 
@@ -41,24 +41,65 @@ const upstreamUrlOverrides = new Map([
   ]
 ]);
 
-const regionSeeds = [
+export const regionSeeds = [
   { region: "Northland", city: "Whangarei", lat: -35.7251, lng: 174.3237 },
+  { region: "Northland", city: "Kaitaia", lat: -35.1125, lng: 173.2628 },
+  { region: "Northland", city: "Kerikeri", lat: -35.2283, lng: 173.9474 },
+  { region: "Northland", city: "Dargaville", lat: -35.9333, lng: 173.8833 },
   { region: "Auckland", city: "Auckland", lat: -36.8485, lng: 174.7633 },
+  { region: "Auckland", city: "Warkworth", lat: -36.4008, lng: 174.6655 },
+  { region: "Auckland", city: "Pukekohe", lat: -37.2028, lng: 174.9044 },
   { region: "Waikato", city: "Hamilton", lat: -37.787, lng: 175.2793 },
+  { region: "Waikato", city: "Thames", lat: -37.1383, lng: 175.5406 },
+  { region: "Waikato", city: "Whitianga", lat: -36.8331, lng: 175.6997 },
+  { region: "Waikato", city: "Paeroa", lat: -37.3746, lng: 175.6716 },
+  { region: "Waikato", city: "Matamata", lat: -37.8096, lng: 175.7728 },
+  { region: "Waikato", city: "Cambridge", lat: -37.8906, lng: 175.4692 },
+  { region: "Waikato", city: "Tokoroa", lat: -38.2167, lng: 175.8667 },
+  { region: "Waikato", city: "Te Kuiti", lat: -38.335, lng: 175.1647 },
+  { region: "Waikato", city: "Taumarunui", lat: -38.8833, lng: 175.2617 },
   { region: "Bay of Plenty", city: "Tauranga", lat: -37.6878, lng: 176.1651 },
+  { region: "Bay of Plenty", city: "Whakatane", lat: -37.9576, lng: 176.9854 },
+  { region: "Bay of Plenty", city: "Opotiki", lat: -38.0092, lng: 177.2872 },
   { region: "Rotorua and Taupo", city: "Rotorua", lat: -38.1368, lng: 176.2497 },
+  { region: "Rotorua and Taupo", city: "Taupo", lat: -38.6857, lng: 176.0702 },
+  { region: "Rotorua and Taupo", city: "Turangi", lat: -38.9904, lng: 175.8084 },
   { region: "Tairawhiti", city: "Gisborne", lat: -38.6623, lng: 178.0176 },
+  { region: "Tairawhiti", city: "Ruatoria", lat: -37.8903, lng: 178.3106 },
   { region: "Hawke's Bay", city: "Napier", lat: -39.4928, lng: 176.912 },
+  { region: "Hawke's Bay", city: "Wairoa", lat: -39.0333, lng: 177.3667 },
+  { region: "Hawke's Bay", city: "Waipukurau", lat: -39.9953, lng: 176.5558 },
   { region: "Taranaki", city: "New Plymouth", lat: -39.0579, lng: 174.0742 },
+  { region: "Taranaki", city: "Hawera", lat: -39.5917, lng: 174.2833 },
   { region: "Manawatu-Whanganui", city: "Palmerston North", lat: -40.3523, lng: 175.6082 },
+  { region: "Manawatu-Whanganui", city: "Whanganui", lat: -39.9301, lng: 175.0479 },
+  { region: "Manawatu-Whanganui", city: "Levin", lat: -40.622, lng: 175.286 },
+  { region: "Manawatu-Whanganui", city: "Dannevirke", lat: -40.2092, lng: 176.0989 },
   { region: "Wairarapa", city: "Masterton", lat: -40.9497, lng: 175.6575 },
   { region: "Wellington", city: "Wellington", lat: -41.2865, lng: 174.7762 },
+  { region: "Wellington", city: "Paraparaumu", lat: -40.9167, lng: 175.0 },
+  { region: "Wellington", city: "Otaki", lat: -40.7581, lng: 175.1516 },
   { region: "Nelson Marlborough Tasman", city: "Nelson", lat: -41.2706, lng: 173.284 },
+  { region: "Nelson Marlborough Tasman", city: "Motueka", lat: -41.1128, lng: 173.0125 },
+  { region: "Nelson Marlborough Tasman", city: "Blenheim", lat: -41.5134, lng: 173.9612 },
   { region: "Canterbury", city: "Christchurch", lat: -43.5321, lng: 172.6362 },
+  { region: "Canterbury", city: "Kaikoura", lat: -42.4004, lng: 173.6815 },
+  { region: "Canterbury", city: "Rangiora", lat: -43.3035, lng: 172.5957 },
+  { region: "Canterbury", city: "Ashburton", lat: -43.9033, lng: 171.7492 },
   { region: "South Canterbury", city: "Timaru", lat: -44.3967, lng: 171.2536 },
+  { region: "South Canterbury", city: "Waimate", lat: -44.7336, lng: 171.0506 },
   { region: "West Coast", city: "Greymouth", lat: -42.4504, lng: 171.2108 },
+  { region: "West Coast", city: "Westport", lat: -41.7526, lng: 171.6037 },
+  { region: "West Coast", city: "Hokitika", lat: -42.7167, lng: 170.9667 },
   { region: "Otago", city: "Dunedin", lat: -45.8788, lng: 170.5028 },
-  { region: "Southland", city: "Invercargill", lat: -46.4132, lng: 168.3538 }
+  { region: "Otago", city: "Oamaru", lat: -45.0975, lng: 170.9704 },
+  { region: "Otago", city: "Wanaka", lat: -44.7032, lng: 169.1321 },
+  { region: "Otago", city: "Queenstown", lat: -45.0312, lng: 168.6626 },
+  { region: "Otago", city: "Alexandra", lat: -45.2492, lng: 169.3797 },
+  { region: "Otago", city: "Balclutha", lat: -46.2356, lng: 169.7406 },
+  { region: "Southland", city: "Invercargill", lat: -46.4132, lng: 168.3538 },
+  { region: "Southland", city: "Gore", lat: -46.1028, lng: 168.9436 },
+  { region: "Southland", city: "Te Anau", lat: -45.4144, lng: 167.7181 }
 ];
 
 let cliOptions = {
@@ -103,12 +144,25 @@ function normaliseWhitespace(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
 }
 
+function cleanText(value) {
+  return normaliseWhitespace(
+    String(value || "")
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\s+--+\s+/g, " - ")
+  );
+}
+
 function publicUrl(value) {
   const url = normaliseWhitespace(value);
   if (!url || /^null$/i.test(url)) return "";
   if (upstreamUrlOverrides.has(url)) return upstreamUrlOverrides.get(url);
-  if (/(health365\.co\.nz|managemyhealth\.co\.nz|patientportal\.myindici\.co\.nz)/i.test(url)) return "";
-  return /^https?:\/\//i.test(url) ? url : "";
+  if (/(health365\.co\.nz|managemyhealth\.co\.nz|myindici\.co\.nz|itsmyhealth\.nz|centrik\.co\.nz\/portal)/i.test(url)) return "";
+  if (!/^https?:\/\//i.test(url)) return "";
+  try {
+    return new URL(url).href ? url : "";
+  } catch {
+    return "";
+  }
 }
 
 function numberOrEmpty(value) {
@@ -127,7 +181,7 @@ function kmBetween(aLat, aLng, bLat, bLng) {
   return radius * 2 * Math.atan2(Math.sqrt(first), Math.sqrt(1 - first));
 }
 
-function nearestSeed(lat, lng) {
+export function nearestSeed(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   return regionSeeds
     .map((seed) => ({ ...seed, distance: kmBetween(lat, lng, seed.lat, seed.lng) }))
@@ -135,40 +189,57 @@ function nearestSeed(lat, lng) {
 }
 
 function cityFromAddress(address, fallbackCity, region) {
-  const parts = normaliseWhitespace(address)
+  const parts = cleanText(address)
     .split(",")
     .map((part) => part.trim().replace(/\b\d{4}\b/g, "").trim())
     .filter(Boolean);
   const regionTokens = new Set([
     region,
     ...regionSeeds.map((seed) => seed.region),
-    "New Zealand"
+    "New Zealand",
+    "Aotearoa",
+    "Manawatu-Wanganui",
+    "Manawatū-Whanganui",
+    "Manawatū-Wanganui",
+    "Hawkes Bay",
+    "Tasman",
+    "Marlborough",
+    "OTA",
+    "Default"
   ].map((value) => String(value || "").toLowerCase()));
 
+  const candidates = [];
   for (let index = parts.length - 1; index >= 0; index -= 1) {
     const part = parts[index];
     if (!part || regionTokens.has(part.toLowerCase())) continue;
-    if (/^(level|suite|unit|shop|floor)\b/i.test(part)) continue;
-    if (/^\d/.test(part) && index === 0) continue;
-    return part;
+    if (/^(level|suite|unit|shop|floor|rd\s*\d+)\b/i.test(part)) continue;
+    if (/\b(road|street|avenue|drive|highway|lane|crescent|terrace)\s*$/i.test(part)) continue;
+    if (/^\d/.test(part)) continue;
+    candidates.push(part);
   }
 
-  return fallbackCity || "";
+  if (candidates.length > 1 && region === "Tairawhiti" && candidates[0].toLowerCase() === "gisborne") {
+    return candidates[1];
+  }
+
+  return candidates[0] || fallbackCity || "";
 }
 
 export function hasPublicGpShape(practice) {
+  const sanitizedUrl = String(practice.url || practice.website || "")
+    .replace(/healthpoint\.co\.nz\/gps-accident-urgent-medical-care\/gp\//gi, "healthpoint.co.nz/gp/");
   const text = [
     practice.name,
     practice.address,
-    practice.url,
+    sanitizedUrl,
     practice.pho
   ].join(" ").toLowerCase();
 
   if (/(urgent care|accident|after hours|emergency|a\s*&\s*e|white cross|shorecare)/i.test(text)) return false;
-  if (/(school|college|student health|campus health|university|polytechnic|institute of technology|wintec|unitec)/i.test(text) || /\.ac\.nz(?:\/|$)/i.test(String(practice.url || practice.website || ""))) return false;
+  if (/(school|college|student health|student medical|campus health|campus medical|campus clinic|university|polytechnic|polytech|institute of technology|wintec|unitec)/i.test(text) || /\.ac\.nz(?:\/|$)/i.test(String(practice.url || practice.website || ""))) return false;
   if (/(dental|dentist|pharmacy|radiology|physio|physiotherapy|skin clinic|cosmetic)/i.test(text)) return false;
 
-  const pho = normaliseWhitespace(practice.pho);
+  const pho = cleanText(practice.pho);
   if (pho && pho.toLowerCase() !== "null") return true;
 
   return /(medical|health|doctor|doctors|family|clinic|practice|gp|hauora|whanau|whānau|community)/i.test(text);
@@ -194,16 +265,18 @@ export function practiceDedupeKey(practice) {
   return `${nameKey}|${streetKey}|${contactKey}`;
 }
 
-function culturalTags(practice) {
+function culturalTags(practice, website = publicUrl(practice.url)) {
   const text = [
-    practice.name,
-    practice.url
+    cleanText(practice.name),
+    website
   ].join(" ").toLowerCase();
   const tags = [];
 
-  if (/(hauora|whanau|whānau|marae|iwi|maori|māori|kaupapa|ngāti|ngati)/i.test(text)) tags.push("maori");
-  if (/(pasifika|pacific|etu pasifika|etū pasifika|tongan|samoan|cook islands|vaka|fono)/i.test(text)) tags.push("pasifika");
-  if (/(asian|chinese|korean|indian|mandarin|cantonese|hong kong|vietnamese|japanese|filipino|thai)/i.test(text)) tags.push("asian");
+  if (/\b(hauora|whanau|whānau|marae|iwi|maori|māori|kaupapa|ngāti|ngati|rongoa|rongoā)\b/i.test(text)) tags.push("maori");
+  if (/\b(pasifika|pacific|tongan|samoan|cook islands|vaka|fono|langimālie|langimalie|etu pasifika|etū pasifika)\b/i.test(text)) tags.push("pasifika");
+  if (/\b(asian|chinese|korean|indian|mandarin|cantonese|hong kong|vietnamese|japanese|filipino|thai|hindi|punjabi|gujarati|urdu|tamil|telugu)\b/i.test(text)) tags.push("asian");
+  if (/\b(rainbow|lgbt|lgbtq|lgbtqia|takatapui|takatāpui|sexuality|gender diverse|transgender|gay|lesbian|bisexual|intersex)\b/i.test(text)) tags.push("rainbow");
+  if (/\b(trauma-informed|trauma informed)\b/i.test(text)) tags.push("trauma-informed");
 
   return tags;
 }
@@ -230,16 +303,20 @@ function firstStepFor(practice) {
   return `${intro} to ask about a GP or nurse appointment. If you are not enrolled there, ask whether enrolments have reopened or whether they can suggest the nearest practice taking new patients.`;
 }
 
-function mapPractice(practice, seed, fetchedAt) {
-  const lat = numberOrEmpty(practice.lat);
-  const lon = numberOrEmpty(practice.lng);
-  const nearest = nearestSeed(lat, lon) || seed;
+export function mapPractice(practice, seed, fetchedAt, checkedDate = "") {
+  const rawLat = numberOrEmpty(practice.lat);
+  const rawLon = numberOrEmpty(practice.lng);
+  const validCoords = rawLat !== "" && rawLon !== "" && isNewZealandCoordinate(rawLat, rawLon);
+  const lat = validCoords ? rawLat : "";
+  const lon = validCoords ? rawLon : "";
+  const nearest = (validCoords && nearestSeed(lat, lon)) || seed;
   const region = nearest.region;
-  const city = cityFromAddress(practice.address, nearest.city, region);
-  const name = normaliseWhitespace(practice.name);
-  const address = normaliseWhitespace(practice.address);
-  const phone = normaliseWhitespace(practice.phone);
+  const city = cleanText(cityFromAddress(practice.address, nearest.city, region)) || nearest.city;
+  const name = cleanText(practice.name);
+  const address = cleanText(practice.address);
+  const phone = cleanText(practice.phone);
   const website = publicUrl(practice.url);
+  const cleanPractice = { ...practice, name, address, phone, url: website };
   const tags = [
     "gp",
     "primary-care",
@@ -250,9 +327,12 @@ function mapPractice(practice, seed, fetchedAt) {
     "work",
     "cost",
     practice.active ? "enrolling" : "not-enrolling",
-    ...culturalTags(practice)
+    ...culturalTags(cleanPractice, website)
   ];
-  const capturedAt = `${fetchedAt}-01T00:00:00.000Z`;
+  const availabilityChecked = checkedDate || fetchedAt;
+  const capturedAt = /^\d{4}-\d{2}-\d{2}$/.test(availabilityChecked)
+    ? `${availabilityChecked}T00:00:00.000Z`
+    : `${fetchedAt}-01T00:00:00.000Z`;
   const evidence = [
     evidenceItem({ field: "name", value: name, sourceUrl: DOCTORPRICER_HOME, sourceType: "third_party_directory", excerpt: `DoctorPricer practice name: ${name}.`, capturedAt, confidence: "medium", extractor: IMPORT_SOURCE, needsManualReview: true }),
     evidenceItem({ field: "type", value: "gp", sourceUrl: DOCTORPRICER_HOME, sourceType: "third_party_directory", excerpt: "DoctorPricer public practice listing used for GP discovery and fees.", capturedAt, confidence: "medium", extractor: IMPORT_SOURCE, needsManualReview: true }),
@@ -275,7 +355,7 @@ function mapPractice(practice, seed, fetchedAt) {
     website,
     lat,
     lon,
-    ...(lat && lon ? {
+    ...(lat !== "" && lon !== "" ? {
       coordinateSource: `DoctorPricer public API ${fetchedAt}`,
       coordinatePrecision: "business listing",
       coordinateConfidence: "medium",
@@ -286,7 +366,7 @@ function mapPractice(practice, seed, fetchedAt) {
     tags: [...new Set(tags)],
     needScope: [],
     fit: "General practice team that can help with mental health first steps, medication discussion, medical certificates, referrals, and access to funded primary mental health support where available.",
-    firstStep: firstStepFor(practice),
+    firstStep: firstStepFor(cleanPractice),
     source: DOCTORPRICER_HOME,
     verified: fetchedAt,
     lastVerified: fetchedAt,
@@ -296,13 +376,13 @@ function mapPractice(practice, seed, fetchedAt) {
     importSource: IMPORT_SOURCE,
     doctorPricer: {
       id: practice.id || "",
-      pho: normaliseWhitespace(practice.pho),
+      pho: cleanText(practice.pho),
       enrolling: Boolean(practice.active),
       adultFee: Number.isFinite(Number(practice.price)) ? Number(practice.price) : ""
     },
     sourceEvidence: sourceEvidenceShape(evidence),
     confidenceByField: confidenceByField(evidence)
-  }, { checkedAt: fetchedAt });
+  }, { checkedAt: availabilityChecked });
 }
 
 function mergeProvider(previous, incoming) {
@@ -385,7 +465,24 @@ export async function runCli(argv = process.argv.slice(2)) {
       existingIdByDedupeKey.set(dedupeKey, provider.id);
     }
   }
-  const fetchedAt = new Date().toISOString().slice(0, 7);
+  const nowIso = new Date().toISOString();
+  const fetchedAt = nowIso.slice(0, 7);
+  const checkedDate = nowIso.slice(0, 10);
+  const watchlistPath = "data/monitors/provider-availability-watchlist.json";
+  const watchlistRaw = fs.existsSync(watchlistPath) ? JSON.parse(fs.readFileSync(watchlistPath, "utf8")) : { items: [] };
+  const watchlistItems = Array.isArray(watchlistRaw) ? watchlistRaw : (watchlistRaw.items || []);
+  const watchlistIds = new Set();
+  const watchlistNames = new Set();
+  const watchlistDomains = new Set();
+  for (const item of watchlistItems) {
+    if (item?.id) watchlistIds.add(item.id);
+    if (item?.providerCandidate?.id) watchlistIds.add(item.providerCandidate.id);
+    if (item?.type === "gp") {
+      if (item.name) watchlistNames.add(slugify(item.name));
+      const domain = urlDomainForDedupe(item.url || item.providerCandidate?.website || "");
+      if (domain) watchlistDomains.add(domain);
+    }
+  }
   const seenDoctorPricerIds = new Set();
   const changedIds = new Set();
   const importedKeys = new Set();
@@ -398,7 +495,7 @@ export async function runCli(argv = process.argv.slice(2)) {
   for (const [index, seed] of seedList.entries()) {
     const practices = await fetchPracticesForSeed(seed);
     rawCount += practices.length;
-    console.log(`DoctorPricer ${seed.region}: ${practices.length} records`);
+    console.log(`DoctorPricer ${seed.city} (${seed.region}): ${practices.length} records`);
 
     for (const practice of practices) {
       if (!practice?.name || !hasPublicGpShape(practice)) {
@@ -409,12 +506,23 @@ export async function runCli(argv = process.argv.slice(2)) {
       const key = practiceDedupeKey(practice);
       if (importedKeys.has(key)) continue;
 
-      const record = mapPractice(practice, seed, fetchedAt);
+      const record = mapPractice(practice, seed, fetchedAt, checkedDate);
+      if (!record.phone && !record.website) {
+        filteredOut += 1;
+        continue;
+      }
+      const recordDomain = urlDomainForDedupe(record.website);
+      if (watchlistIds.has(record.id)
+        || watchlistNames.has(slugify(record.name))
+        || (recordDomain && watchlistDomains.has(recordDomain))) {
+        filteredOut += 1;
+        continue;
+      }
       const matchedExistingId = existingIdByDedupeKey.get(key);
       if (matchedExistingId && !providersById.has(record.id)) {
         record.id = matchedExistingId;
       }
-      if (importedById.has(record.id)) continue;
+      if (watchlistIds.has(record.id) || importedById.has(record.id)) continue;
       importedKeys.add(key);
       importedById.set(record.id, record);
       seenDoctorPricerIds.add(record.id);

@@ -12,6 +12,7 @@ export const directAvailabilityTypes = new Set([
   "counsellor",
   "gp",
   "mens-centre",
+  "womens-centre",
   "psychiatrist",
   "psychologist",
   "public-service",

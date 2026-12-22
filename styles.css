@@ -1383,6 +1383,14 @@
     background: #faeeee;
   }
 
+  .provider-type-badge--mens-centre {
+    background: #e7f4ff;
+  }
+
+  .provider-type-badge--womens-centre {
+    background: #fdf0f5;
+  }
+
   .provider-type-badge--directory {
     background: #f1f4f2;
   }

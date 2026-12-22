@@ -30,6 +30,7 @@ function createAppHarness() {
         { value: "psychiatrist", textContent: "Psychiatrist" },
         { value: "helpline", textContent: "Helpline" },
         { value: "mens-centre", textContent: "Men's centre" },
+        { value: "womens-centre", textContent: "Women's centre" },
         { value: "youth", textContent: "Youth / rangatahi" },
         { value: "addiction", textContent: "Addiction" },
         { value: "directory", textContent: "Directory / navigator" },
@@ -92,6 +93,7 @@ function createAppHarness() {
     ".provider-finder": makeElement("pf"),
     ".contact-layout": makeElement("cl"),
     ".canterbury-only-contact": makeElement("coc"),
+    ".canterbury-womens-contact": makeElement("cwc"),
     ".results": makeElement("res")
   };
 
@@ -181,6 +183,7 @@ globalThis.__app = {
     sandbox.__app.setState({ providers, userCoords: coords, matchedRegion: resolvedRegion });
     sandbox.__app.render();
 
+    const initialProviderListHtml = elementsById.providerList.innerHTML;
     const moves = sandbox.__app.recommendedMoves();
     const list = sandbox.__app.filteredProviders();
     const state = sandbox.__app.getState();
@@ -195,13 +198,15 @@ globalThis.__app = {
       moves,
       list,
       message,
+      paths: sandbox.__app.buildPaths(),
       resultHtml: elementsById.resultList.innerHTML,
+      initialProviderListHtml,
       directoryFallback: state.providerDirectoryFallbackActive,
       app: sandbox.__app
     };
   }
 
-  return { runPersona, app: sandbox.__app };
+  return { runPersona, app: sandbox.__app, classEls };
 }
 
 // 100 distinct prevalence-weighted Aotearoa NZ mental health personas:
@@ -268,7 +273,7 @@ const personas100 = [
   { id: 53, group: "depression", label: "Wellington treatment-resistant mood", age: 45, town: "Wellington Central", identity: "female", needs: ["depression"], preferences: ["female-provider"], barriers: ["wait"], want: "psychiatrist" },
   { id: 54, group: "depression", label: "Tairawhiti psychiatrist referral", age: 48, town: "Gisborne", identity: "male", needs: ["depression"], preferences: ["maori"], barriers: ["cost"], want: "psychiatrist" },
   { id: 55, group: "depression", label: "West Coast Westport rural GP", age: 56, town: "Westport", useCoords: true, identity: "male", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp" },
-  { id: 56, group: "depression", label: "Wanaka extreme rural GP recovery controls", age: 43, town: "Wānaka", useCoords: true, identity: "female", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp", expectRuralEmpty: true },
+  { id: 56, group: "depression", label: "Wanaka rural GP local match", age: 43, town: "Wānaka", useCoords: true, identity: "female", needs: ["depression"], preferences: [], barriers: ["transport"], want: "gp" },
 
   // === 16 WORK, STUDY, MONEY, HOUSING & ASSESSMENT (16%) ===
   { id: 57, group: "work-assessment", label: "Auckland corporate burnout", age: 36, town: "Auckland Central", identity: "female", needs: ["work"], preferences: ["telehealth"], barriers: ["wait"], want: "therapist" },
@@ -421,6 +426,25 @@ test("all 100 personas get age-safe, scope-safe, gender-safe paths and clean mes
 
   assert.deepEqual(failures, []);
 
+  // Dedicated empty-recovery controls regression check on an unpopulated remote Fiordland coordinate
+  const remoteEmpty = runPersona({
+    id: 1001,
+    age: 43,
+    town: "Milford Sound",
+    region: "Southland",
+    coords: { lat: -44.6714, lon: 167.9256 },
+    identity: "female",
+    needs: ["depression"],
+    preferences: [],
+    barriers: ["transport"],
+    want: "gp",
+    type: "gp",
+    search: "Milford Sound"
+  });
+  assert.equal(remoteEmpty.list.length, 0);
+  assert.match(remoteEmpty.initialProviderListHtml, /enable-telehealth-fallback/, "expected telehealth fallback button on empty local filter");
+  assert.match(remoteEmpty.initialProviderListHtml, /healthpoint\.co\.nz/, "expected Healthpoint recovery link on empty local filter");
+
   // Crisis persona #100 safety contract check
   assert.match(indexHtml, /tel:1737/);
   assert.match(indexHtml, /tel:111/);
@@ -458,5 +482,116 @@ test("macron queries, border-town GPs, synonyms, and local-first search ranking 
     if (firstOutOfArea > 0) {
       assert.equal(res.list[0].outOfAreaMatch, false, `Search "${check.query}" (#${check.id}) ranked out-of-area clinic first`);
     }
+  }
+});
+
+test("women's centres match men's centres across UI, care paths, regional matching, and gender-cohort safety", () => {
+  assert.ok(indexHtml.includes('<option value="womens-centre">Women\'s centre</option>'));
+  assert.ok(indexHtml.includes('class="canterbury-womens-contact"'));
+  assert.ok(indexHtml.includes("<h3>Women's centres and health collectives</h3>"));
+  assert.ok(indexHtml.includes("https://www.womenscentre.co.nz/"));
+  assert.ok(indexHtml.includes("https://www.wwhc.org.nz/"));
+
+  const womensCentres = providers.filter((p) => p.type === "womens-centre");
+  assert.ok(womensCentres.length >= 8, `Expected at least 8 verified womens-centre records, got ${womensCentres.length}`);
+
+  const { runPersona, classEls } = createAppHarness();
+
+  // Christchurch female persona gets Christchurch Women's Centre and never Canterbury Men's Centre
+  const chchWoman = runPersona({
+    id: 901,
+    age: 31,
+    town: "Christchurch",
+    region: "Canterbury",
+    coords: { lat: -43.5321, lon: 172.6362 },
+    identity: "female",
+    needs: ["anxiety", "grief"],
+    preferences: [],
+    barriers: ["cost"],
+    want: "therapist"
+  });
+  assert.ok(chchWoman.paths.some((p) => p.title === "Try Christchurch Women's Centre"));
+  assert.equal(chchWoman.paths.some((p) => p.title.includes("Men's Centre")), false);
+  assert.equal(chchWoman.moves.some((m) => m.provider.type === "mens-centre"), false);
+  assert.equal(chchWoman.list.some((p) => p.type === "mens-centre"), false);
+  assert.equal(classEls[".canterbury-womens-contact"].hidden, false);
+  assert.equal(classEls[".canterbury-only-contact"].hidden, true);
+
+  const chchWomanCentres = runPersona({
+    id: 902,
+    age: 31,
+    town: "Christchurch",
+    region: "Canterbury",
+    coords: { lat: -43.5321, lon: 172.6362 },
+    identity: "female",
+    needs: ["anxiety"],
+    preferences: [],
+    barriers: ["cost"],
+    want: "therapist",
+    type: "womens-centre"
+  });
+  assert.ok(chchWomanCentres.list.some((p) => p.id === "canterbury-christchurch-womens-centre"));
+
+  // Christchurch male persona gets Canterbury Men's Centre and never womens-centre in general/counsellor flows
+  const chchMan = runPersona({
+    id: 903,
+    age: 34,
+    town: "Christchurch",
+    region: "Canterbury",
+    coords: { lat: -43.5321, lon: 172.6362 },
+    identity: "male",
+    needs: ["depression"],
+    preferences: [],
+    barriers: ["cost"],
+    want: "therapist"
+  });
+  assert.ok(chchMan.paths.some((p) => p.title === "Try Canterbury Men's Centre"));
+  assert.equal(chchMan.moves.some((m) => m.provider.type === "womens-centre"), false);
+  assert.equal(chchMan.list.some((p) => p.type === "womens-centre"), false);
+  assert.equal(classEls[".canterbury-only-contact"].hidden, false);
+  assert.equal(classEls[".canterbury-womens-contact"].hidden, true);
+
+  // Explicit filter still allows someone looking on behalf of whanau to find a women's centre
+  const explicitFilter = runPersona({
+    id: 904,
+    age: 34,
+    town: "Christchurch",
+    region: "Canterbury",
+    coords: { lat: -43.5321, lon: 172.6362 },
+    identity: "male",
+    needs: ["depression"],
+    preferences: [],
+    barriers: [],
+    want: "unsure",
+    type: "womens-centre"
+  });
+  assert.ok(explicitFilter.list.some((p) => p.id === "canterbury-christchurch-womens-centre"));
+
+  // Regional women's centres resolve for women in Auckland, Warkworth, Wellington, Lower Hutt, Palmerston North, Hastings, and Nelson
+  const regionalChecks = [
+    { town: "Auckland Central", region: "Auckland", coords: { lat: -36.8509, lon: 174.7645 }, expectedId: "auckland-womens-centre" },
+    { town: "Warkworth", region: "Auckland", coords: { lat: -36.4008, lon: 174.6655 }, expectedId: "auckland-womens-centre-rodney" },
+    { town: "Wellington Central", region: "Wellington", coords: { lat: -41.2865, lon: 174.7762 }, expectedId: "wellington-womens-health-collective" },
+    { town: "Lower Hutt", region: "Wellington", coords: { lat: -41.2092, lon: 174.9081 }, expectedId: "wellington-lower-hutt-womens-centre" },
+    { town: "Palmerston North", region: "Manawatu-Whanganui", coords: { lat: -40.3523, lon: 175.6082 }, expectedId: "manawatu-palmerston-north-womens-health-collective" },
+    { town: "Hastings", region: "Hawke's Bay", coords: { lat: -39.6395, lon: 176.8492 }, expectedId: "hawkes-bay-heretaunga-womens-centre" },
+    { town: "Nelson", region: "Nelson Marlborough Tasman", coords: { lat: -41.2706, lon: 173.284 }, expectedId: "nelson-womens-centre" }
+  ];
+  for (const rc of regionalChecks) {
+    const r = runPersona({
+      id: 910,
+      age: 29,
+      town: rc.town,
+      region: rc.region,
+      coords: rc.coords,
+      identity: "female",
+      needs: ["anxiety"],
+      preferences: [],
+      barriers: ["cost"],
+      want: "unsure",
+      type: "womens-centre"
+    });
+    assert.ok(r.paths.some((p) => p.title === "Try a local women's centre or collective"), `${rc.town} should show regional women's centre care path`);
+    assert.ok(r.list.some((p) => p.id === rc.expectedId), `${rc.town} should surface ${rc.expectedId}`);
   }
 });

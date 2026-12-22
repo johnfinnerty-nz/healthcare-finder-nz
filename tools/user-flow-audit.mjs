@@ -78,7 +78,7 @@ function preferenceAllowed(provider, preferences) {
 
 function matchesType(provider, type) {
   if (type === "all") return true;
-  if (type === "counsellor") return provider.type === "counsellor" || provider.type === "mens-centre";
+  if (type === "counsellor") return provider.type === "counsellor" || provider.type === "mens-centre" || provider.type === "womens-centre";
   if (type === "addiction") return provider.type === "addiction" || provider.tags?.includes("addiction");
   if (type === "psychiatrist") return provider.type === "psychiatrist" || provider.tags?.includes("psychiatry-service");
   return provider.type === type;

@@ -12,6 +12,7 @@ const DIRECT_TYPES = new Set([
   "addiction",
   "counsellor",
   "mens-centre",
+  "womens-centre",
   "psychiatrist",
   "psychologist",
   "public-service",

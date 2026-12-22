@@ -27,7 +27,7 @@ const optInPreferenceTags = new Set(["maori", "pasifika", "asian", "rainbow"]);
 const broadNeedTags = new Set(["depression", "anxiety", "work", "stress", "relationships", "grief", "addiction"]);
 const exactTypes = ["gp", "counsellor", "psychologist", "psychiatrist"];
 const localInPersonDistanceCapKm = 30;
-const distanceCappedLocalTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre"]);
+const distanceCappedLocalTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre", "womens-centre"]);
 const expectedRegions = [
   "Northland",
   "Auckland",
@@ -140,7 +140,7 @@ function providerMatchesType(provider, type) {
   if (type === "all") return true;
   if (type === "directory") return isDirectoryLike(provider);
   return provider.type === type
-    || (type === "counsellor" && provider.type === "mens-centre")
+    || (type === "counsellor" && (provider.type === "mens-centre" || provider.type === "womens-centre"))
     || (type === "psychiatrist" && provider.tags?.includes("psychiatry-service"))
     || (type === "addiction" && provider.tags?.includes("addiction"));
 }
@@ -701,6 +701,7 @@ test("location filtering only returns the selected region or confirmed national-
   }
 
   assert.equal(visibleMatches({ region: "South Canterbury" }).some((provider) => provider.id === "canterbury-mens-centre"), false);
+  assert.equal(visibleMatches({ region: "South Canterbury" }).some((provider) => provider.id === "canterbury-christchurch-womens-centre"), false);
 });
 
 test("individual psychologists are not treated as nationally available without confirmed telehealth", () => {
@@ -725,7 +726,7 @@ test("exact professional filters do not substitute unrelated provider types", ()
       const matches = visibleMatches({ region, type });
       assert.ok(matches.length > 0, `${region} should have at least one ${type} or valid counsellor adjunct result`);
       const invalid = matches.filter((provider) => {
-        if (type === "counsellor") return !["counsellor", "mens-centre"].includes(provider.type);
+        if (type === "counsellor") return !["counsellor", "mens-centre", "womens-centre"].includes(provider.type);
         if (type === "psychiatrist") return provider.type !== "psychiatrist" && !provider.tags?.includes("psychiatry-service");
         return provider.type !== type;
       });
@@ -919,7 +920,7 @@ test("provider discovery queue script covers the Wikipedia populated-place sourc
 test("provider type icon assets cover all contact types and fill the badge bubble", () => {
   const script = fs.readFileSync("script.js", "utf8");
   const css = fs.readFileSync("styles.css", "utf8");
-  for (const icon of ["helpline.svg", "mens-centre.svg", "directory.svg", "youth.svg", "addiction.svg", "public-mental-health.svg"]) {
+  for (const icon of ["helpline.svg", "mens-centre.svg", "womens-centre.svg", "directory.svg", "youth.svg", "addiction.svg", "public-mental-health.svg"]) {
     assert.match(script, new RegExp(`assets/provider-icons/${icon}`));
     assert.ok(fs.existsSync(`assets/provider-icons/${icon}`), icon);
   }

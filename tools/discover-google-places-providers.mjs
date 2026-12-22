@@ -355,7 +355,7 @@ export function buildGooglePlacesPlanFromCoordinateGaps(options = {}) {
   const providers = readJsonIfExists(config.providers, []);
   const regionFilter = String(config.region || "").toLowerCase();
   const typeFilter = String(config.type || "").toLowerCase();
-  const distanceWeightedTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre", "youth", "addiction", "public-service"]);
+  const distanceWeightedTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre", "womens-centre", "youth", "addiction", "public-service"]);
 
   let targets = providers
     .filter((provider) => distanceWeightedTypes.has(provider.type))

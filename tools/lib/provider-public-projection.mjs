@@ -7,7 +7,7 @@ import {
 } from "./provider-validation-policy.mjs";
 import { normaliseComparable, sourceTrust, unique } from "./provider-evidence-scorer.mjs";
 
-const directTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre", "addiction", "youth", "public-service"]);
+const directTypes = new Set(["gp", "counsellor", "psychologist", "psychiatrist", "mens-centre", "womens-centre", "addiction", "youth", "public-service"]);
 
 function hash(value) {
   return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");

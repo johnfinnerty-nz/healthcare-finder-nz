@@ -8,7 +8,7 @@ const [
   reportPath = "data/reports/provider-identity-scan-2026-05-25.json"
 ] = process.argv;
 
-const REVIEW_TYPES = new Set(["gp", "psychologist", "psychiatrist", "counsellor", "addiction", "youth", "mens-centre", "public-service"]);
+const REVIEW_TYPES = new Set(["gp", "psychologist", "psychiatrist", "counsellor", "addiction", "youth", "mens-centre", "womens-centre", "public-service"]);
 const MAX_EXTRA_PAGES = Number(process.env.IDENTITY_SCAN_EXTRA_PAGES || 3);
 const CONCURRENCY = Number(process.env.IDENTITY_SCAN_CONCURRENCY || 8);
 const TIMEOUT_MS = Number(process.env.IDENTITY_SCAN_TIMEOUT_MS || 20000);
