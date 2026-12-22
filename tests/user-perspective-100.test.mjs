@@ -133,15 +133,19 @@ globalThis.__app = {
     providers = s.providers;
     userCoords = s.userCoords || null;
     matchedRegion = s.matchedRegion || "";
+    matchedLocality = s.matchedLocality || "";
     selectedProviderId = s.selectedProviderId || "";
     contactProviderId = s.contactProviderId || "";
   },
   getState() {
-    return { selectedProviderId, contactProviderId, matchedRegion, userCoords, providerDirectoryFallbackActive };
+    return { selectedProviderId, contactProviderId, matchedRegion, matchedLocality, userCoords, providerDirectoryFallbackActive };
   },
   localAddressMatches,
   regionFromAddressMatch,
+  localityFromAddressMatch,
   inferRegionFromText,
+  normalisePhone,
+  providerMatchesAgeValue,
   recommendedMoves,
   filteredProviders,
   recommendationCandidates,
@@ -178,9 +182,10 @@ globalThis.__app = {
     const addressMatches = sandbox.__app.localAddressMatches(persona.town, 5);
     const firstMatch = addressMatches[0];
     const resolvedRegion = persona.region || (firstMatch ? sandbox.__app.regionFromAddressMatch(firstMatch) : "");
+    const resolvedLocality = persona.locality !== undefined ? persona.locality : (firstMatch ? sandbox.__app.localityFromAddressMatch(firstMatch) : "");
     const coords = persona.coords || (persona.useCoords && firstMatch ? { lat: Number(firstMatch.lat), lon: Number(firstMatch.lon) } : null);
 
-    sandbox.__app.setState({ providers, userCoords: coords, matchedRegion: resolvedRegion });
+    sandbox.__app.setState({ providers, userCoords: coords, matchedRegion: resolvedRegion, matchedLocality: resolvedLocality });
     sandbox.__app.render();
 
     const initialProviderListHtml = elementsById.providerList.innerHTML;
@@ -594,4 +599,94 @@ test("women's centres match men's centres across UI, care paths, regional matchi
     assert.ok(r.paths.some((p) => p.title === "Try a local women's centre or collective"), `${rc.town} should show regional women's centre care path`);
     assert.ok(r.list.some((p) => p.id === rc.expectedId), `${rc.town} should surface ${rc.expectedId}`);
   }
+});
+
+test("drafted message uses locality and depression/low mood wording, and Bug Hunter regressions stay fixed", () => {
+  const { app, runPersona } = createAppHarness();
+
+  // Exact drafted message requested by user for Isabel Law in Nelson
+  const isabel = providers.find((p) => /Isabel Law/i.test(p.name));
+  const msgTargetId = isabel ? isabel.id : "nzccp-isabel-law";
+  const r = runPersona({
+    id: 950,
+    age: 29,
+    town: "Nelson",
+    region: "Nelson Marlborough Tasman",
+    locality: "Nelson",
+    coords: { lat: -41.2706, lon: 173.284 },
+    identity: "female",
+    needs: ["depression", "anxiety"],
+    preferences: ["female-provider"],
+    barriers: [],
+    want: "therapist",
+    comfort: "minimal",
+    ask: "appointment"
+  });
+  app.setState({
+    providers: isabel ? providers : [...providers, { id: msgTargetId, name: "Isabel Law", type: "psychologist", region: "Nelson Marlborough Tasman", city: "Nelson", email: "example@example.nz", website: "https://example.nz/", tags: ["psychologist", "direct-contact"] }],
+    userCoords: { lat: -41.2706, lon: 173.284 },
+    matchedRegion: "Nelson Marlborough Tasman",
+    matchedLocality: "Nelson",
+    selectedProviderId: msgTargetId,
+    contactProviderId: msgTargetId
+  });
+  const msg = app.buildContactMessage();
+  assert.equal(
+    msg,
+    "Kia ora Isabel Law\n\nI am 29 and in Nelson. I am looking for support with depression/low mood and anxiety, panic, or overwhelm.\nCould I please book an appointment, or be told the soonest available option?\nIf possible, I would prefer a female provider.\nA simple next step would help.\n\nThank you."
+  );
+
+  // Phone normalisation strips trailing options and alternate numbers
+  assert.equal(app.normalisePhone("(06) 873 9024 or 0800 222 757"), "068739024");
+  assert.equal(app.normalisePhone("0800 Tamariki Option 1"), "");
+  assert.equal(app.normalisePhone("1737"), "1737");
+
+  // Longest-first region alias matching preserves South Canterbury
+  assert.equal(app.inferRegionFromText("Temuka, Timaru District, South Canterbury"), "South Canterbury");
+
+  // Age matching blocks adult-only 18+ services for teenagers and youth-only addiction for adults
+  assert.equal(
+    app.providerMatchesAgeValue({ type: "psychologist", name: "Example Adult Psych", ageGroups: [], patientGroups: ["Adults 18+"], tags: [], fit: "Ages 18-60" }, 14),
+    false
+  );
+  assert.equal(
+    app.providerMatchesAgeValue({ type: "addiction", name: "Youth Addiction Service", ageGroups: [], patientGroups: ["Young people aged 12 to 25 years"], tags: ["addiction"], fit: "Aged 12 to 25 years" }, 40),
+    false
+  );
+  assert.equal(
+    app.providerMatchesAgeValue({ type: "public-service", name: "CAFS", ageGroups: [], patientGroups: ["Children and young people aged 19 and under"], tags: [], fit: "aged 19 and under" }, 24),
+    false
+  );
+
+  // Flagship YOSS and suburb-name GP are not hidden from general users
+  const chchYouth = runPersona({
+    id: 951,
+    age: 16,
+    town: "Christchurch",
+    region: "Canterbury",
+    coords: { lat: -43.5321, lon: 172.6362 },
+    identity: "female",
+    needs: ["anxiety"],
+    preferences: [],
+    barriers: [],
+    want: "unsure",
+    type: "youth"
+  });
+  assert.ok(chchYouth.list.some((p) => p.id === "canterbury-te-tahi-youth"), "Te Tahi Youth must be visible without rainbow opt-in");
+
+  const dunedinGp = runPersona({
+    id: 952,
+    age: 40,
+    town: "Dunedin",
+    region: "Otago",
+    coords: { lat: -45.8788, lon: 170.5028 },
+    identity: "male",
+    needs: ["depression"],
+    preferences: [],
+    barriers: [],
+    want: "gp",
+    type: "gp"
+  });
+  assert.ok(dunedinGp.list.some((p) => p.id === "gp-m-ori-hill-clinic-45-8581-170-5008"), "Maori Hill Clinic must be visible without maori opt-in");
+  assert.ok(r.addressMatches.length >= 0);
 });

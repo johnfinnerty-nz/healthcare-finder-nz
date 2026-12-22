@@ -308,7 +308,12 @@ async function loadData() {
     applyFilters();
     renderCoverage();
     renderEvents();
-    if (state.selectedId) selectProvider(state.selectedId);
+    if (state.selectedId && state.data.providers.some((provider) => provider.id === state.selectedId)) {
+      selectProvider(state.selectedId);
+    } else {
+      state.selectedId = "";
+      elements.providerDetail.replaceChildren(create("p", "empty", "Select a provider to review validation evidence."));
+    }
   } catch (error) {
     elements.runBanner.className = "run-banner run-blocked";
     elements.runBanner.replaceChildren(create("strong", "", "Validation data could not be loaded"), create("span", "", `${error.message}. Run npm run verify:providers:report and serve the repository root.`));

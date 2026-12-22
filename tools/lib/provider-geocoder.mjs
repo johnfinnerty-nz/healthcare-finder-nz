@@ -24,10 +24,13 @@ export function isNewZealandCoordinate(lat, lon) {
   return latInNzRange && (lonInMainNzRange || lonInChathamRange);
 }
 
-function isRemote(provider) {
-  const text = `${provider.name || ""} ${provider.address || ""} ${(provider.tags || []).join(" ")}`.toLowerCase();
-  return /online|telehealth|phone|video|national/.test(text);
-}
+  function isRemote(provider) {
+    if (provider.region === "National" || provider.inPerson === false) return true;
+    const address = String(provider.address || "").trim();
+    if (address) return false;
+    const text = `${provider.name || ""} ${(provider.tags || []).join(" ")}`.toLowerCase();
+    return /\b(online|telehealth|phone|video|national)\b/.test(text);
+  }
 
 function cacheKey(value) {
   return value.toLowerCase().replace(/\s+/g, " ").trim();

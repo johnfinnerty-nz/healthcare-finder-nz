@@ -135,10 +135,14 @@ function tagsFor(profile, address) {
 
   const tags = new Set(["psychiatrist", "medical-specialist", "fit"]);
   if (profile.offersOnlineServices) tags.add("telehealth");
-  if (/maori|māori/i.test(text)) tags.add("maori");
-  if (/pasifika|pacific|samoan|tongan/i.test(text)) tags.add("pasifika");
-  if (/asian|mandarin|cantonese|hindi|korean|japanese|vietnamese/i.test(text)) tags.add("asian");
-  if (/gender diverse|gay|lesbian|intersex|sexuality/i.test(text)) tags.add("rainbow");
+  const highConfCulturalText = [
+    profile.name,
+    address.website
+  ].join(" ");
+  if (/\b(whanau|whānau|marae|iwi|maori|māori|kaupapa|ngāti|ngati|rongoa|rongoā)\b/i.test(highConfCulturalText)) tags.add("maori");
+  if (/\b(pasifika|pacific|pasefika|tongan|samoan|cook islands|vaka|fono|langimālie|langimalie|etu pasifika|etū pasifika)\b/i.test(highConfCulturalText)) tags.add("pasifika");
+  if (/\b(asian|chinese|korean|indian|mandarin|cantonese|hong kong|vietnamese|japanese|filipino|thai|hindi|punjabi|gujarati|urdu|tamil|telugu)\b/i.test(highConfCulturalText)) tags.add("asian");
+  if (/\b(rainbow|lgbt|lgbtq|lgbtqia|takatapui|takatāpui|sexuality|gender diverse|transgender|gay|lesbian|bisexual|intersex)\b/i.test(highConfCulturalText)) tags.add("rainbow");
   if (/ACC/i.test(text)) tags.add("cost");
   for (const [tag, pattern] of needTags) {
     if (pattern.test(text)) tags.add(tag);
@@ -247,7 +251,7 @@ function toRecord(profile) {
     website: profileUrl,
     lat: address.latitude ?? "",
     lon: address.longitude ?? "",
-    ...(address.latitude !== null && address.longitude !== null ? {
+    ...(Number.isFinite(Number(address.latitude)) && Number.isFinite(Number(address.longitude)) && address.latitude !== null && address.longitude !== null && address.latitude !== undefined && address.longitude !== undefined ? {
       coordinateSource: `RANZCP Your Health in Mind profile ${verifiedMonth}`,
       coordinatePrecision: "professional directory listing",
       coordinateConfidence: "medium",

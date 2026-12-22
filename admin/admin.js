@@ -1968,7 +1968,7 @@ function renderEvidenceMeta(row, item, config) {
   confidenceBadge.textContent = `Confidence: ${confidence}`;
   meta.append(confidenceBadge);
 
-  if (sourceUrl) {
+  if (sourceUrl && /^https?:\/\//i.test(sourceUrl)) {
     const link = document.createElement("a");
     link.href = sourceUrl;
     link.target = "_blank";

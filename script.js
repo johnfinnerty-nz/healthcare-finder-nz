@@ -38,12 +38,15 @@ let contactProviderId = "";
 let providerVisibleCount = 5;
 let userCoords = null;
 let matchedRegion = "";
+let matchedLocality = "";
 let providerLoadError = "";
 let providerDirectoryFallbackActive = false;
 let addressSuggestionMatches = [];
 let activeAddressSuggestionIndex = -1;
 let addressLookupController = null;
 let addressLookupToken = 0;
+let addressApplyInFlight = false;
+let lastInputWasAge = false;
 let wasIntakeComplete = false;
 let pendingCarePathScroll = false;
 let carePathScrollScheduled = false;
@@ -180,10 +183,9 @@ const regionAliases = {
   tararua: "Manawatu-Whanganui",
   rangitikei: "Manawatu-Whanganui",
   "kapiti coast": "Wellington",
-  kapiti: "Wellington",
   "upper hutt": "Wellington",
   "south wairarapa": "Wairarapa",
-  carterton: "Wairarapa",
+  "carterton": "Wairarapa",
   buller: "West Coast",
   grey: "West Coast",
   westland: "West Coast",
@@ -210,12 +212,9 @@ const regionAliases = {
   huntly: "Waikato",
   morrinsville: "Waikato",
   "te kuiti": "Waikato",
-  waitomo: "Waikato",
   taumarunui: "Waikato",
-  ruapehu: "Waikato",
   papamoa: "Bay of Plenty",
   "te puke": "Bay of Plenty",
-  opotiki: "Bay of Plenty",
   turangi: "Rotorua and Taupo",
   waipukurau: "Hawke's Bay",
   marton: "Manawatu-Whanganui",
@@ -394,7 +393,7 @@ function intakeStatus() {
   const missing = [];
   let completed = 0;
 
-  if (age) completed += 1;
+  if (age >= 1 && age <= 120) completed += 1;
   else missing.push("age");
   if (telehealthPreferred || (address && hasResolvedAddress)) completed += 1;
   else missing.push("street address or suburb");
@@ -496,9 +495,17 @@ function addPath(paths, item) {
 }
 
 function normalisePhone(phone) {
-  return String(phone || "")
+  const firstSegment = String(phone || "")
+    .split(/\b(?:or|ext|extension|option|x)\b|[,/;]/i)[0]
+    .trim();
+  const digits = firstSegment
     .replace(/[^\d+]/g, "")
     .replace(/(?!^)\+/g, "");
+  if (!digits) return "";
+  const bareLen = digits.replace(/\D/g, "").length;
+  if (bareLen <= 4 && /^(?:111|1737|234|4334|4357|8286|5626|173)$/.test(digits)) return digits;
+  if (bareLen >= 7 && bareLen <= 13) return digits;
+  return "";
 }
 
 function escapeHtml(value) {
@@ -571,7 +578,7 @@ function providerFoldedCost(provider) {
   const cached = foldedCostCache.get(key);
   if (cached !== undefined) return cached;
   const computed = foldText(provider.cost || "");
-  if (foldedCostCache.size > 4000) foldedCostCache.clear();
+  if (foldedCostCache.size > 25000) foldedCostCache.clear();
   foldedCostCache.set(key, computed);
   return computed;
 }
@@ -581,7 +588,7 @@ function providerFoldedCostAndTags(provider) {
   const cached = foldedCostAndTagsCache.get(key);
   if (cached !== undefined) return cached;
   const computed = foldText(`${provider.cost || ""} ${(provider.tags || []).join(" ")}`);
-  if (foldedCostAndTagsCache.size > 4000) foldedCostAndTagsCache.clear();
+  if (foldedCostAndTagsCache.size > 25000) foldedCostAndTagsCache.clear();
   foldedCostAndTagsCache.set(key, computed);
   return computed;
 }
@@ -609,7 +616,7 @@ function providerSearchHaystack(provider) {
     ...(provider.languages || []),
     ...(provider.tags || [])
   ].join(" "));
-  if (searchHaystackCache.size > 4000) searchHaystackCache.clear();
+  if (searchHaystackCache.size > 25000) searchHaystackCache.clear();
   searchHaystackCache.set(key, computed);
   return computed;
 }
@@ -720,21 +727,29 @@ function providerCostFlags(provider) {
     if (hasTrauma && (tags.includes("sensitive-claims") || /acc sensitive claims.*fully funded|fully funded.*sensitive claims/.test(cost))) {
       return true;
     }
-    if (/private fees?\s+(?:vary|may apply|apply)|not publicly funded|no funded|private pay only/.test(cost)
-      && !/\bfree\b|\bno cost\b|\bzero cost\b|\$0\b/.test(cost)) {
+    const costNoIntro = cost.replace(/\bfree\s+\d+[- ]?minute\s+(?:chat|consult(?:ation)?|call|intro(?:duction)?|screening|meet(?:\s+and\s+greet)?)\b/g, "");
+    const costNoConditionalAcc = hasTrauma
+      ? costNoIntro
+      : costNoIntro.replace(/\bacc sensitive claims[^.;]*(?:fully funded|free|funded)[^.;]*/g, "");
+    const standardFeeBoilerplate = /standard gp (?:consultation )?fees?\s+apply|private fees?\s+(?:vary|may apply|apply)|not publicly funded|no funded|private pay only/.test(costNoConditionalAcc);
+    if (standardFeeBoilerplate
+      && !/\b(?:free service|free clinic|free counselling|free support|at no cost|no cost|zero cost|\$0|fully funded|publicly funded)\b/.test(costNoConditionalAcc)) {
       return false;
     }
-    return /\bfree\b|\bno cost\b|\bpublicly funded\b|\bfully funded\b|\bfunded by\b/.test(cost)
-      || (tags.includes("funded") && !/private fee/.test(cost));
+    const costNoAsk = costNoConditionalAcc.replace(/\bask about[^.;]*(?:free|low-cost|funded)[^.;]*/g, "");
+    return /\bfree\b|\bno cost\b|\bpublicly funded\b|\bfully funded\b|\bfunded by\b/.test(costNoAsk)
+      || (tags.includes("funded") && !/private fee|standard gp (?:consultation )?fee/.test(costNoConditionalAcc));
   };
+
+  const explicitWinzOrLowCost = /\b(?:winz|work and income|disability allowance|sliding[- ]scale|low[- ]cost|concession|subsid(?:y|ised|ized)|community services card|\bcsc\b)\b/.test(costAndTags);
 
   const flags = {
     freeBase: computeFree(false),
     freeWithTrauma: computeFree(true),
     nonPrivateDir: !/private fees?\s+(?:vary|may apply|apply)|not publicly funded|no funded|private pay only/.test(costAndTags),
-    winzMatch: /winz|cost|funded|directory/.test(costAndTags)
+    winzMatch: explicitWinzOrLowCost || tags.includes("directory") || provider.type === "directory"
   };
-  if (costFlagsCache.size > 4000) costFlagsCache.clear();
+  if (costFlagsCache.size > 25000) costFlagsCache.clear();
   costFlagsCache.set(key, flags);
   return flags;
 }
@@ -953,19 +968,25 @@ function isChristchurchWomensSupportRelevant(location = matchedRegion) {
   return location === "Canterbury";
 }
 
-function hasRegionalMensCentre(location = matchedRegion) {
+function hasRegionalMensCentre(location = matchedRegion, needs = checkedValues("need")) {
+  const age = Number(document.querySelector("#age")?.value || 0);
   return Boolean(location) && providers.some((provider) =>
     providerIsPubliclyEligible(provider)
     && provider.type === "mens-centre"
     && provider.region === location
+    && providerMatchesSelectedNeeds(provider, needs)
+    && providerMatchesAgeValue(provider, age)
   );
 }
 
-function hasRegionalWomensCentre(location = matchedRegion) {
+function hasRegionalWomensCentre(location = matchedRegion, needs = checkedValues("need")) {
+  const age = Number(document.querySelector("#age")?.value || 0);
   return Boolean(location) && providers.some((provider) =>
     providerIsPubliclyEligible(provider)
     && provider.type === "womens-centre"
     && provider.region === location
+    && providerMatchesSelectedNeeds(provider, needs)
+    && providerMatchesAgeValue(provider, age)
   );
 }
 
@@ -976,7 +997,7 @@ function providerMatchesCentreCohort(provider, identity = document.querySelector
   if (provider.type === "mens-centre" && identity === "female") return false;
   if (provider.type === "womens-centre") {
     if (identity === "male") return false;
-    if (provider.tags?.includes("women-only") && identity && !["female", "prefer-not"].includes(identity)) {
+    if (provider.tags?.includes("women-only") && identity && !["female", "unspecified"].includes(identity)) {
       return false;
     }
   }
@@ -1005,7 +1026,7 @@ function profileText(provider) {
     ...(provider.languages || []),
     ...(provider.tags || [])
   ].join(" ").toLowerCase();
-  if (profileTextCache.size > 4000) profileTextCache.clear();
+  if (profileTextCache.size > 25000) profileTextCache.clear();
   profileTextCache.set(key, computed);
   return computed;
 }
@@ -1071,7 +1092,7 @@ function advertisedSpecialtyText(provider) {
   }
 
   const computed = values.join(" ").toLowerCase();
-  if (advertisedSpecialtyCache.size > 4000) advertisedSpecialtyCache.clear();
+  if (advertisedSpecialtyCache.size > 25000) advertisedSpecialtyCache.clear();
   advertisedSpecialtyCache.set(key, computed);
   return computed;
 }
@@ -1117,7 +1138,7 @@ function hasAdvertisedSpecialtyMatch(provider, need) {
       grief: advertisedSpecialtyTermsByNeed.grief.some((term) => text.includes(term)),
       assessment: advertisedSpecialtyTermsByNeed.assessment.some((term) => text.includes(term))
     };
-    if (advertisedSpecialtyMatchCache.size > 4000) advertisedSpecialtyMatchCache.clear();
+    if (advertisedSpecialtyMatchCache.size > 25000) advertisedSpecialtyMatchCache.clear();
     advertisedSpecialtyMatchCache.set(key, flags);
   }
   return flags[need];
@@ -1142,7 +1163,7 @@ function hasPsychiatristBaselineMatch(provider, need) {
       grief: psychiatristBaselineTermsByNeed.grief.some((term) => scope.includes(term)),
       assessment: psychiatristBaselineTermsByNeed.assessment.some((term) => scope.includes(term))
     };
-    if (psychiatristBaselineMatchCache.size > 4000) psychiatristBaselineMatchCache.clear();
+    if (psychiatristBaselineMatchCache.size > 25000) psychiatristBaselineMatchCache.clear();
     psychiatristBaselineMatchCache.set(key, flags);
   }
   return flags[need];
@@ -1189,7 +1210,7 @@ function providerNeedScope(provider) {
   if (addictionOnly) scopes.push("addiction");
   if (rehabWorkOnly) scopes.push("work");
   const computed = [...new Set(scopes)];
-  if (needScopeCache.size > 4000) needScopeCache.clear();
+  if (needScopeCache.size > 25000) needScopeCache.clear();
   needScopeCache.set(key, computed);
   return computed;
 }
@@ -1332,12 +1353,14 @@ function providerAgeProfile(provider) {
   const minOlder = isOlderOnly ? (/60\+|aged?\s*60/.test(fitText) ? 60 : 65) : 0;
 
   const isYouthOnlyService = provider.type === "youth"
-    || /\byouth one stop\b|\byoss\b|\bcamhs\b|\bicamhs\b|\bcafs\b/.test(nameText);
+    || /\byouth one stop\b|\byoss\b|\bcamhs\b|\bicamhs\b|\bcafs\b/.test(nameText)
+    || (!hasGeneralAdultGroup && !hasOlderGroup && /\byoung people\b|\byouth\b|\badolescent/.test(combinedText));
 
   let explicitRange = null;
   let explicitMinAge = null;
+  let explicitMaxAge = null;
   if (!hasGeneralAdultGroup && !hasOlderGroup) {
-    const rangeMatch = fitText.match(/\b(?:aged?|ages|for)?\s*(\d{1,2})\s*(?:to|-)\s*(\d{1,2})\s*(?:years?|yr|year olds?)\b/);
+    const rangeMatch = `${combinedText} ${fitText}`.match(/\b(?:aged?|ages|for)?\s*(\d{1,2})\s*(?:to|-)\s*(\d{1,2})\s*(?:years?|yr|year olds?)\b/);
     if (rangeMatch && (isYouthOnlyService || !ageGroups.length)) {
       const minAge = Number(rangeMatch[1]);
       const maxAge = Number(rangeMatch[2]);
@@ -1346,6 +1369,13 @@ function providerAgeProfile(provider) {
       }
     }
     if (!explicitRange) {
+      const maxMatch = `${combinedText} ${fitText}`.match(/\b(?:up to|under)\s+(?:age\s+)?(\d{1,2})\b|\b(\d{1,2})\s+and\s+under\b/);
+      if (maxMatch && isYouthOnlyService) {
+        const cap = Number(maxMatch[1] || maxMatch[2]);
+        if (cap > 0 && cap <= 30) explicitMaxAge = cap;
+      }
+    }
+    if (!explicitRange && explicitMaxAge === null) {
       const minMatch = combinedText.match(/\b(?:aged?|ages)\s*(\d{1,2})\s*(?:and above|and over|\+)/);
       if (minMatch) explicitMinAge = Number(minMatch[1]);
     }
@@ -1353,8 +1383,8 @@ function providerAgeProfile(provider) {
 
   const emptyGroups = !ageGroups.length && !patientGroups.length;
   const allowsChild = /child|children|tamariki|under\s*13|0\s*-\s*12|5\s*years/.test(combinedText);
-  const allowsAdolescent = /adolescent|teen|rangatahi|youth|young adult|\b13\b|\b17\b|\b18\b/.test(combinedText);
-  const allowsAdult = hasGeneralAdultGroup || /\b18\b|\b25\b|\b60\b/.test(combinedText);
+  const allowsAdolescent = /adolescent|teen|rangatahi|youth|young adult|\b13\b|\b14\b|\b15\b|\b16\b|\b17\b/.test(combinedText);
+  const allowsAdult = hasGeneralAdultGroup || /\badult|\b18\b|\b18\+|\b60\b/.test(combinedText);
   const allowsOlder = hasOlderGroup || /\b65\b|60\+/.test(combinedText);
   const hasSpecificAge = allowsChild || allowsAdolescent || allowsAdult || allowsOlder;
 
@@ -1369,6 +1399,7 @@ function providerAgeProfile(provider) {
     isYouthOnlyService,
     explicitRange,
     explicitMinAge,
+    explicitMaxAge,
     emptyGroups,
     allowsChild,
     allowsAdolescent,
@@ -1376,7 +1407,7 @@ function providerAgeProfile(provider) {
     allowsOlder,
     hasSpecificAge
   };
-  if (ageProfileCache.size > 4000) ageProfileCache.clear();
+  if (ageProfileCache.size > 25000) ageProfileCache.clear();
   ageProfileCache.set(key, profile);
   return profile;
 }
@@ -1393,6 +1424,9 @@ function providerMatchesAgeValue(provider, age) {
   if (!profile.hasGeneralAdultGroup && !profile.hasOlderGroup) {
     if (profile.explicitRange) {
       return age >= profile.explicitRange[0] && age <= profile.explicitRange[1];
+    }
+    if (profile.explicitMaxAge !== null) {
+      return age <= profile.explicitMaxAge;
     }
     if (profile.explicitMinAge !== null) return age >= profile.explicitMinAge;
     if (profile.isYouthOnlyService) {
@@ -1697,7 +1731,7 @@ function filteredProviders() {
   if (!query && userCoords && ["gp", "counsellor", "psychologist", "psychiatrist"].includes(type)) {
     const ruralMatches = ruralRegionalFallbackCandidates(type).filter((provider) => {
       if (cost === "free") return isFreeOrPubliclyFundedProvider(provider, needs);
-      if (cost === "winz") return isFreeOrPubliclyFundedProvider(provider, needs) || /winz|cost|funded|directory/.test(providerFoldedCostAndTags(provider));
+      if (cost === "winz") return isFreeOrPubliclyFundedProvider(provider, needs) || providerCostFlags(provider).winzMatch;
       return true;
     });
     if (ruralMatches.length) return ruralMatches;
@@ -1967,12 +2001,28 @@ function renderProviders() {
   showMoreProviders.hidden = providerVisibleCount >= matches.length;
 }
 
+function clearProviderCaches() {
+  searchHaystackCache.clear();
+  foldedCostCache.clear();
+  foldedCostAndTagsCache.clear();
+  compiledQueryCache.clear();
+  costFlagsCache.clear();
+  availabilityTimestampCache.clear();
+  profileTextCache.clear();
+  advertisedSpecialtyCache.clear();
+  advertisedSpecialtyMatchCache.clear();
+  psychiatristBaselineMatchCache.clear();
+  needScopeCache.clear();
+  ageProfileCache.clear();
+}
+
 async function loadProviders() {
   try {
     providerLoadError = "";
     const response = await fetch("providers.json", { cache: "no-store" });
     if (!response.ok) throw new Error("Provider database failed to load");
     providers = await response.json();
+    clearProviderCaches();
     renderProviderUpdatedDate();
     const firstMatch = filteredProviders()[0];
     if (firstMatch) selectedProviderId = firstMatch.id;
@@ -2046,7 +2096,8 @@ function providerMatchesSelectedRegion(provider, location, preferences = [], que
   if (preferences.includes("telehealth") && isTelehealthProvider(provider)) return true;
   if (userCoords && distanceCappedLocalTypes.has(provider.type)) {
     const distance = distanceToProvider(provider);
-    return distance !== null && distance <= localInPersonDistanceCapKm;
+    if (distance !== null) return distance <= localInPersonDistanceCapKm;
+    return provider.region === location;
   }
   return provider.region === location;
 }
@@ -2081,13 +2132,21 @@ async function reverseGeocodeRegion(lat, lon) {
     if (!response.ok) return "";
     const data = await response.json();
     const address = data.address || {};
-    return [
+    const candidates = [
       address.state,
       address.region,
+      address.county,
       address.city,
       address.town,
       address.suburb
-    ].filter(Boolean).map((value) => regionAliases[String(value).toLowerCase()] || value)[0] || "";
+    ].filter(Boolean);
+    for (const value of candidates) {
+      const direct = regionAliases[foldText(value)];
+      if (direct) return direct;
+      const inferred = inferRegionFromText(value);
+      if (inferred) return inferred;
+    }
+    return "";
   } catch {
     return "";
   } finally {
@@ -2095,10 +2154,12 @@ async function reverseGeocodeRegion(lat, lon) {
   }
 }
 
-const compiledRegionAliasMatchers = Object.entries(regionAliases).map(([alias, region]) => [
-  new RegExp(`\\b${foldText(alias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
-  region
-]);
+const compiledRegionAliasMatchers = Object.entries(regionAliases)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([alias, region]) => [
+    new RegExp(`\\b${foldText(alias).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
+    region
+  ]);
 
 function inferRegionFromText(value) {
   const text = foldText(value);
@@ -2127,6 +2188,13 @@ function regionFromAddressMatch(match) {
   }
 
   return "";
+}
+
+function localityFromAddressMatch(match) {
+  const address = match?.address || {};
+  const raw = String(address.city || address.town || address.village || address.suburb || address.city_district || "").trim();
+  if (!raw) return "";
+  return raw.replace(/\s+City$/i, "").trim();
 }
 
 function addressSummary(match) {
@@ -2329,18 +2397,26 @@ async function applyAddressMatch(match, statusPrefix = "Using distance from") {
   const lon = Number(match.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw new Error("Address match missing coordinates");
 
-  userCoords = { lat, lon };
-  const resolvedRegion = regionFromAddressMatch(match)
-    || await reverseGeocodeRegion(lat, lon)
-    || nearestRegionFromCoords(lat, lon);
+  const token = ++addressLookupToken;
+  addressApplyInFlight = true;
+  try {
+    const resolvedRegion = regionFromAddressMatch(match)
+      || await reverseGeocodeRegion(lat, lon)
+      || nearestRegionFromCoords(lat, lon);
+    if (token !== addressLookupToken) return;
 
-  matchedRegion = resolvedRegion;
-  addressInput.value = addressSummary(match);
-  addressStatus.textContent = resolvedRegion
-    ? `${statusPrefix} ${addressInput.value}.`
-    : `Using distance from ${addressInput.value}.`;
-  hideAddressSuggestions();
-  render();
+    userCoords = { lat, lon };
+    matchedRegion = resolvedRegion;
+    matchedLocality = localityFromAddressMatch(match);
+    addressInput.value = addressSummary(match);
+    addressStatus.textContent = resolvedRegion
+      ? `${statusPrefix} ${addressInput.value}.`
+      : `Using distance from ${addressInput.value}.`;
+    hideAddressSuggestions();
+    render();
+  } finally {
+    if (token === addressLookupToken) addressApplyInFlight = false;
+  }
 }
 
 function buildPaths() {
@@ -2424,7 +2500,7 @@ function buildPaths() {
       action: "Canterbury Men's Centre",
       href: links.canMen
     });
-  } else if (identity === "male" && !wantsFemaleProvider && hasRegionalMensCentre(location)) {
+  } else if (identity === "male" && !wantsFemaleProvider && hasRegionalMensCentre(location, needs)) {
     addPath(paths, {
       tone: "local",
       title: "Try a local men's centre",
@@ -2448,7 +2524,7 @@ function buildPaths() {
       action: "Christchurch Women's Centre",
       href: links.chchWomen
     });
-  } else if (identity === "female" && !wantsMaleProvider && hasRegionalWomensCentre(location)) {
+  } else if (identity === "female" && !wantsMaleProvider && hasRegionalWomensCentre(location, needs)) {
     addPath(paths, {
       tone: "local",
       title: "Try a local women's centre or collective",
@@ -2979,14 +3055,19 @@ function askLine() {
   return "Could I please book an appointment, or be told the soonest available option?";
 }
 
+const messageNeedLabels = {
+  ...needLabels,
+  depression: "depression/low mood"
+};
+
 function messageContextLine(age, location, needs) {
   const ageText = age ? `I am ${age}` : "I am an adult";
-  return `${ageText} and based in ${location}. I am looking for support with ${labelledList(needs, needLabels)}.`;
+  return `${ageText} and in ${location}. I am looking for support with ${labelledList(needs, messageNeedLabels)}.`;
 }
 
 function buildContactMessage() {
   const age = Number(document.querySelector("#age").value || 0);
-  const location = matchedRegion || "my area";
+  const location = matchedLocality || matchedRegion || "my area";
   const needs = checkedValues("need");
   const barriers = checkedValues("barrier");
   const preferences = checkedValues("preference");
@@ -3183,7 +3264,7 @@ function render() {
   const status = intakeStatus();
   const becameComplete = status.complete && !wasIntakeComplete;
   wasIntakeComplete = status.complete;
-  if (becameComplete) pendingCarePathScroll = true;
+  if (becameComplete && !lastInputWasAge) pendingCarePathScroll = true;
   renderProgress(status);
   syncAddressRequirement();
   providerFinder.hidden = !status.complete;
@@ -3310,8 +3391,10 @@ function render() {
 
 form.addEventListener("submit", (event) => event.preventDefault());
 form.addEventListener("input", (event) => {
+  lastInputWasAge = event.target?.id === "age";
   enforceExclusiveProviderGenderPreference(event.target);
   render();
+  lastInputWasAge = false;
 });
 
 function chooseProviderForContact(providerId, { source = "list" } = {}) {
@@ -3362,6 +3445,7 @@ resultList.addEventListener("click", (event) => {
   if (!button) return;
   providerType.value = button.dataset.providerType || "all";
   providerSearch.value = button.dataset.providerSearch || "";
+  providerCost.value = "any";
   contactProviderId = "";
   providerVisibleCount = providerBatchSize;
   renderProviders();
@@ -3392,6 +3476,7 @@ addressInput.addEventListener("input", () => {
 
   userCoords = null;
   matchedRegion = "";
+  matchedLocality = "";
 
   if (query.length < 3) {
     addressSuggestionMatches = [];
@@ -3447,7 +3532,7 @@ addressInput.addEventListener("change", () => {
 addressInput.addEventListener("blur", () => {
   setTimeout(() => {
     hideAddressSuggestions();
-    if (!matchedRegion && addressInput.value.trim().length >= 3) {
+    if (!addressApplyInFlight && !matchedRegion && addressInput.value.trim().length >= 3) {
       addressStatus.textContent = "Choose a suggested New Zealand address or suburb to use it.";
     }
   }, 120);

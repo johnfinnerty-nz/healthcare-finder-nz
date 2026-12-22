@@ -49,6 +49,7 @@ export const regionSeeds = [
   { region: "Auckland", city: "Auckland", lat: -36.8485, lng: 174.7633 },
   { region: "Auckland", city: "Warkworth", lat: -36.4008, lng: 174.6655 },
   { region: "Auckland", city: "Pukekohe", lat: -37.2028, lng: 174.9044 },
+  { region: "Auckland", city: "Great Barrier Island", lat: -36.2244, lng: 175.475 },
   { region: "Waikato", city: "Hamilton", lat: -37.787, lng: 175.2793 },
   { region: "Waikato", city: "Thames", lat: -37.1383, lng: 175.5406 },
   { region: "Waikato", city: "Whitianga", lat: -36.8331, lng: 175.6997 },
@@ -65,6 +66,7 @@ export const regionSeeds = [
   { region: "Rotorua and Taupo", city: "Taupo", lat: -38.6857, lng: 176.0702 },
   { region: "Rotorua and Taupo", city: "Turangi", lat: -38.9904, lng: 175.8084 },
   { region: "Tairawhiti", city: "Gisborne", lat: -38.6623, lng: 178.0176 },
+  { region: "Tairawhiti", city: "Tolaga Bay", lat: -38.3742, lng: 178.3025 },
   { region: "Tairawhiti", city: "Ruatoria", lat: -37.8903, lng: 178.3106 },
   { region: "Hawke's Bay", city: "Napier", lat: -39.4928, lng: 176.912 },
   { region: "Hawke's Bay", city: "Wairoa", lat: -39.0333, lng: 177.3667 },
@@ -73,6 +75,7 @@ export const regionSeeds = [
   { region: "Taranaki", city: "Hawera", lat: -39.5917, lng: 174.2833 },
   { region: "Manawatu-Whanganui", city: "Palmerston North", lat: -40.3523, lng: 175.6082 },
   { region: "Manawatu-Whanganui", city: "Whanganui", lat: -39.9301, lng: 175.0479 },
+  { region: "Manawatu-Whanganui", city: "Marton", lat: -40.0692, lng: 175.3778 },
   { region: "Manawatu-Whanganui", city: "Levin", lat: -40.622, lng: 175.286 },
   { region: "Manawatu-Whanganui", city: "Dannevirke", lat: -40.2092, lng: 176.0989 },
   { region: "Wairarapa", city: "Masterton", lat: -40.9497, lng: 175.6575 },
@@ -81,23 +84,34 @@ export const regionSeeds = [
   { region: "Wellington", city: "Otaki", lat: -40.7581, lng: 175.1516 },
   { region: "Nelson Marlborough Tasman", city: "Nelson", lat: -41.2706, lng: 173.284 },
   { region: "Nelson Marlborough Tasman", city: "Motueka", lat: -41.1128, lng: 173.0125 },
+  { region: "Nelson Marlborough Tasman", city: "Murchison", lat: -41.8, lng: 172.3267 },
   { region: "Nelson Marlborough Tasman", city: "Blenheim", lat: -41.5134, lng: 173.9612 },
   { region: "Canterbury", city: "Christchurch", lat: -43.5321, lng: 172.6362 },
   { region: "Canterbury", city: "Kaikoura", lat: -42.4004, lng: 173.6815 },
+  { region: "Canterbury", city: "Hanmer Springs", lat: -42.5214, lng: 172.8281 },
+  { region: "Canterbury", city: "Cheviot", lat: -42.8136, lng: 173.2756 },
   { region: "Canterbury", city: "Rangiora", lat: -43.3035, lng: 172.5957 },
   { region: "Canterbury", city: "Ashburton", lat: -43.9033, lng: 171.7492 },
+  { region: "Canterbury", city: "Chatham Islands", lat: -43.9531, lng: -176.5597 },
   { region: "South Canterbury", city: "Timaru", lat: -44.3967, lng: 171.2536 },
   { region: "South Canterbury", city: "Waimate", lat: -44.7336, lng: 171.0506 },
+  { region: "South Canterbury", city: "Twizel", lat: -44.2583, lng: 170.0972 },
   { region: "West Coast", city: "Greymouth", lat: -42.4504, lng: 171.2108 },
   { region: "West Coast", city: "Westport", lat: -41.7526, lng: 171.6037 },
+  { region: "West Coast", city: "Karamea", lat: -41.2478, lng: 172.1103 },
   { region: "West Coast", city: "Hokitika", lat: -42.7167, lng: 170.9667 },
+  { region: "West Coast", city: "Franz Josef", lat: -43.3886, lng: 170.1819 },
+  { region: "West Coast", city: "Haast", lat: -43.8806, lng: 169.0439 },
   { region: "Otago", city: "Dunedin", lat: -45.8788, lng: 170.5028 },
   { region: "Otago", city: "Oamaru", lat: -45.0975, lng: 170.9704 },
+  { region: "Otago", city: "Ranfurly", lat: -45.1333, lng: 170.1 },
   { region: "Otago", city: "Wanaka", lat: -44.7032, lng: 169.1321 },
   { region: "Otago", city: "Queenstown", lat: -45.0312, lng: 168.6626 },
+  { region: "Otago", city: "Arrowtown", lat: -44.9417, lng: 168.8333 },
   { region: "Otago", city: "Alexandra", lat: -45.2492, lng: 169.3797 },
   { region: "Otago", city: "Balclutha", lat: -46.2356, lng: 169.7406 },
   { region: "Southland", city: "Invercargill", lat: -46.4132, lng: 168.3538 },
+  { region: "Southland", city: "Winton", lat: -46.1433, lng: 168.3236 },
   { region: "Southland", city: "Gore", lat: -46.1028, lng: 168.9436 },
   { region: "Southland", city: "Te Anau", lat: -45.4144, lng: 167.7181 }
 ];
@@ -267,13 +281,13 @@ export function practiceDedupeKey(practice) {
 
 function culturalTags(practice, website = publicUrl(practice.url)) {
   const text = [
-    cleanText(practice.name),
+    cleanText(practice.name).replace(/\bm[aā]ori\s+hill\b/gi, " "),
     website
   ].join(" ").toLowerCase();
   const tags = [];
 
   if (/\b(hauora|whanau|whānau|marae|iwi|maori|māori|kaupapa|ngāti|ngati|rongoa|rongoā)\b/i.test(text)) tags.push("maori");
-  if (/\b(pasifika|pacific|tongan|samoan|cook islands|vaka|fono|langimālie|langimalie|etu pasifika|etū pasifika)\b/i.test(text)) tags.push("pasifika");
+  if (/\b(pasifika|pacific|pasefika|tongan|samoan|cook islands|vaka|fono|langimālie|langimalie|etu pasifika|etū pasifika)\b/i.test(text)) tags.push("pasifika");
   if (/\b(asian|chinese|korean|indian|mandarin|cantonese|hong kong|vietnamese|japanese|filipino|thai|hindi|punjabi|gujarati|urdu|tamil|telugu)\b/i.test(text)) tags.push("asian");
   if (/\b(rainbow|lgbt|lgbtq|lgbtqia|takatapui|takatāpui|sexuality|gender diverse|transgender|gay|lesbian|bisexual|intersex)\b/i.test(text)) tags.push("rainbow");
   if (/\b(trauma-informed|trauma informed)\b/i.test(text)) tags.push("trauma-informed");
@@ -282,6 +296,9 @@ function culturalTags(practice, website = publicUrl(practice.url)) {
 }
 
 function priceLabel(price) {
+  if (price === null || price === undefined || String(price).trim() === "") {
+    return "Fees vary by practice. Ask about enrolled-patient fees, Community Services Card rates, low-cost access, and funded mental health support.";
+  }
   const number = Number(price);
   if (!Number.isFinite(number) || number <= 0 || number >= 900) {
     return "Fees vary by practice. Ask about enrolled-patient fees, Community Services Card rates, low-cost access, and funded mental health support.";
@@ -378,7 +395,7 @@ export function mapPractice(practice, seed, fetchedAt, checkedDate = "") {
       id: practice.id || "",
       pho: cleanText(practice.pho),
       enrolling: Boolean(practice.active),
-      adultFee: Number.isFinite(Number(practice.price)) ? Number(practice.price) : ""
+      adultFee: practice.price !== null && practice.price !== undefined && String(practice.price).trim() !== "" && Number.isFinite(Number(practice.price)) ? Number(practice.price) : ""
     },
     sourceEvidence: sourceEvidenceShape(evidence),
     confidenceByField: confidenceByField(evidence)
@@ -412,6 +429,7 @@ async function fetchPracticesForSeed(seed, attempt = 1) {
   url.searchParams.set("csc", cliOptions.csc);
 
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(15000),
     headers: {
       "accept": "application/json",
       "user-agent": "CareFinderAotearoa/1.0 GP refresh (https://github.com/johnfinnerty-nz/healthcare-finder-nz)"
@@ -437,7 +455,17 @@ export async function runCli(argv = process.argv.slice(2)) {
   const dryRun = argv.includes("--dry-run");
   const noGeocode = argv.includes("--no-geocode");
   const replaceSource = argv.includes("--replace-source");
-  const positional = argv.filter((arg) => !arg.startsWith("--"));
+  const valueFlags = new Set(["--rate-limit-ms", "--age", "--csc", "--region"]);
+  const positional = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (valueFlags.has(arg)) {
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith("--")) continue;
+    positional.push(arg);
+  }
   const providersPath = positional[0] || "providers.json";
   const rateLimitMs = numberOption(argv, "--rate-limit-ms", DEFAULT_RATE_LIMIT_MS);
   const age = numberOption(argv, "--age", DEFAULT_AGE);
@@ -539,7 +567,7 @@ export async function runCli(argv = process.argv.slice(2)) {
     changedIds.add(record.id);
   }
 
-  if (replaceSource && seedList.length === regionSeeds.length) {
+  if (replaceSource && seedList.length === regionSeeds.length && importedById.size >= 500) {
     for (const [id, provider] of providersById.entries()) {
       if (provider.importSource === IMPORT_SOURCE && !seenDoctorPricerIds.has(id)) {
         providersById.delete(id);

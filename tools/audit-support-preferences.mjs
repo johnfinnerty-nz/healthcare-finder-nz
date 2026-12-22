@@ -61,7 +61,7 @@ function evidenceText(provider) {
 
 function highConfidenceEvidenceText(provider) {
   return [
-    provider.name,
+    String(provider.name || "").replace(/\bm[aā]ori\s+hill\b/gi, " "),
     provider.website
   ].join(" ");
 }

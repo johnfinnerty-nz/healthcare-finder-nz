@@ -115,9 +115,53 @@ const psychiatristBaselineCore = [
 ];
 
 const unavailablePattern = /\b(not taking new (clients|patients)|not accepting (new )?(clients|patients|referrals)|books are closed|closed to new (clients|patients)|unable to accept new (clients|patients|referrals))\b/i;
+const regionCoordCentres = {
+  Northland: [[-35.7251, 174.3237], [-35.1125, 173.2628]],
+  Auckland: [[-36.8485, 174.7633], [-36.4008, 174.6655]],
+  Waikato: [[-37.787, 175.2793], [-36.8331, 175.6997], [-38.8833, 175.2617]],
+  "Bay of Plenty": [[-37.6878, 176.1651], [-37.9576, 176.9854]],
+  "Rotorua and Taupo": [[-38.1368, 176.2497], [-38.6857, 176.0702]],
+  Tairawhiti: [[-38.6623, 178.0176], [-37.8903, 178.3106]],
+  "Hawke's Bay": [[-39.4928, 176.912], [-39.0333, 177.3667]],
+  Taranaki: [[-39.0579, 174.0742], [-39.5917, 174.2833]],
+  "Manawatu-Whanganui": [[-40.3523, 175.6082], [-39.9301, 175.0479]],
+  Wairarapa: [[-40.9497, 175.6575]],
+  Wellington: [[-41.2865, 174.7762], [-40.9167, 175.0]],
+  "Nelson Marlborough Tasman": [[-41.2706, 173.284], [-41.5134, 173.9612]],
+  Canterbury: [[-43.5321, 172.6362], [-42.4004, 173.6815], [-43.9033, 171.7492]],
+  "South Canterbury": [[-44.3967, 171.2536]],
+  "West Coast": [[-42.4504, 171.2108], [-41.7526, 171.6037], [-43.8806, 169.0439]],
+  Otago: [[-45.8788, 170.5028], [-45.0312, 168.6626], [-44.7032, 169.1321]],
+  Southland: [[-46.4132, 168.3538], [-45.4144, 167.7181]]
+};
+const privateTypesForCrisisPhoneCheck = new Set(["counsellor", "psychologist", "psychiatrist", "gp"]);
 const errors = [];
 const warnings = [];
 const ids = new Map();
+
+function normalisePrimaryPhone(phone) {
+  const first = String(phone || "").split(/\b(?:or|ext|extension|option|x)\b|[,/;]/i)[0];
+  return first.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+}
+
+function coordDistanceKm(aLat, aLon, bLat, bLon) {
+  const R = 6371;
+  const dLat = (bLat - aLat) * Math.PI / 180;
+  const dLon = (bLon - aLon) * Math.PI / 180;
+  const x = Math.sin(dLat / 2) ** 2
+    + Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+
+const crisisPhones = new Map();
+if (Array.isArray(providers)) {
+  for (const p of providers) {
+    if (p && Array.isArray(p.tags) && p.tags.includes("crisis")) {
+      const np = normalisePrimaryPhone(p.phone);
+      if (np.length >= 6) crisisPhones.set(np, p.id || p.name || "crisis-service");
+    }
+  }
+}
 
 function hasValue(value) {
   return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && String(value).trim() !== "";
@@ -345,7 +389,21 @@ if (!Array.isArray(providers)) {
     if (hasLat && hasLon) {
       const lat = Number(provider.lat);
       const lon = Number(provider.lon);
-      if (!isNewZealandCoordinate(lat, lon)) recordIssue(errors, provider, `coordinates look outside New Zealand (${provider.lat}, ${provider.lon})`);
+      if (!isNewZealandCoordinate(lat, lon)) {
+        recordIssue(errors, provider, `coordinates look outside New Zealand (${provider.lat}, ${provider.lon})`);
+      } else if (lon > 0 && regionCoordCentres[provider.region]) {
+        const minKm = Math.min(...regionCoordCentres[provider.region].map(([cLat, cLon]) => coordDistanceKm(lat, lon, cLat, cLon)));
+        if (minKm > 320) {
+          recordIssue(errors, provider, `coordinates (${lat}, ${lon}) are ${Math.round(minKm)} km from declared region "${provider.region}"`);
+        }
+      }
+    }
+
+    if (privateTypesForCrisisPhoneCheck.has(provider.type) && !(provider.tags || []).includes("crisis")) {
+      const np = normalisePrimaryPhone(provider.phone);
+      if (np.length >= 6 && crisisPhones.has(np)) {
+        recordIssue(errors, provider, `non-crisis provider phone (${provider.phone}) collides with crisis service ${crisisPhones.get(np)}`);
+      }
     }
   }
 }

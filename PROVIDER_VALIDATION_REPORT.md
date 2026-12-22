@@ -33,7 +33,7 @@ Rollout stage: shadow
 
 ## Validation States
 
-- monitoring: 1505
+- monitoring: 2684
 
 ## Remaining Risks
 
